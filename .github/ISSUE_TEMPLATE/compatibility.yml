@@ -1,0 +1,33 @@
+name: Compatibility Report
+description: Report whether the workaround works on your Mac.
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Mac chip and macOS version
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: MacWin, Sikarugir template, and Wine engine versions
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game version, installed DLC, and mods
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Steps and result
+      description: Did the menu appear, did saves load, and did gameplay work? Include any error text.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted diagnostics
+      description: Review logs first. Remove usernames, personal paths, account IDs, and tokens. Never attach game files, a wrapper, a prefix, or Steam account files.

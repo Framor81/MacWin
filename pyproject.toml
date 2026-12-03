@@ -1,0 +1,26 @@
+[project]
+name = "macwin"
+version = "0.1.0a1"
+description = "Free, unofficial Steam game compatibility tooling for macOS."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.urls]
+Repository = "https://github.com/Framor81/MacWin"
+Issues = "https://github.com/Framor81/MacWin/issues"
+
+[project.scripts]
+macwin = "macgamebridge.cli:main"
+macgamebridge = "macgamebridge.cli:main"
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+macgamebridge = ["data/profiles/*.json"]
