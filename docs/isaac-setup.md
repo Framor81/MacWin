@@ -41,6 +41,7 @@ Already made a wrapper with Windows Steam by hand? Click **Use Existing Wrapper�
 | Steam or a game is stuck | **Steam → Stop Everything** (⌘.). This closes everything in the wrapper. |
 | "Not signed in" after signing in somewhere else | Steam allows one signed-in client per account. Click **Show Steam** and sign in again. |
 | Isaac crashes with mods installed | In the Library, choose **⋯ → Fixes…** and apply **Disable Isaac mods**. Undo it the same way. |
+| The camera spins in Raft or another game | Switch the game to **fullscreen** in its settings. In a window, Wine can lose track of trackpad movement. |
 | A game isn't in the Library | It must be installed in the wrapper's Windows Steam, not the Mac Steam app. |
 | An error mentions a log | **Help → Show Logs in Finder.** Logs stay on your Mac. |
 

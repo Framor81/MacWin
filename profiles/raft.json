@@ -18,7 +18,8 @@
     "hardware": "Apple M4"
   },
   "risk_notes": [
-    "Co-op and voice chat run through Steam; tested with voice working."
+    "Co-op and voice chat run through Steam; tested with voice working.",
+    "Play in fullscreen (Settings > Graphics > Fullscreen mode): windowed, a trackpad can make the camera spin."
   ],
   "launch": {
     "steam_required": true,

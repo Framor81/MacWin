@@ -20,6 +20,8 @@ Voice recognition no longer depends on Windows' speech service. The game ships i
 
 Both are Unity games that MacWin starts from their own executable (`PEAK.exe`, `Raft.exe`) with D3DMetal, while Windows Steam stays signed in. Starting them through Steam's `-applaunch` would give them Steam's environment, without MacWin's renderer settings. Unity's `Player.log` reports the graphics device as `Direct3D 11.0`, renderer `AMD Compatibility Mode`, which is how D3DMetal presents itself. PEAK reached its lobby with Steam and Epic Online Services signed in; Raft loaded and saved a game. Raft logged an unreadable old settings file (probably synced from a Windows PC through Steam Cloud) and fell back to default settings.
 
+Raft in a window makes the camera spin endlessly with a trackpad; in fullscreen it plays normally. Wine only reliably locks the cursor to a fullscreen window on macOS.
+
 Voice chat needs microphone permission: MacWin.app declares it, so macOS asks the first time a game started from MacWin uses the microphone.
 
 ## The Binding of Isaac: Repentance
