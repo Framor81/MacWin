@@ -1,5 +1,15 @@
 # Contributing
 
+New here? The easiest ways to help:
+
+- **Test a game you own** and [file a compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
+- **Pick up a [good first issue](https://github.com/Framor81/MacWin/issues?q=is%3Aopen+label%3A%22good+first+issue%22).**
+- **Ask or share in [Discussions](https://github.com/Framor81/MacWin/discussions).**
+
+Please follow the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## Building
+
 MacWin is a small Swift package with no third-party dependencies. You need an Apple Silicon Mac and Xcode or its Command Line Tools (Swift 6).
 
 ```sh

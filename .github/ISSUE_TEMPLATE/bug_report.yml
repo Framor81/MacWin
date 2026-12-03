@@ -1,0 +1,33 @@
+name: Bug report
+description: Something in MacWin itself doesn't work (setup, the app, the macwin command).
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open MacWin
+        2. Click Set Up
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Mac, macOS and MacWin version
+      placeholder: "MacBook Pro M3, macOS 15.6, MacWin 0.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional, redacted)
+      description: Help → Show Logs in Finder. Remove your username, personal paths, account IDs and tokens.
+      render: text

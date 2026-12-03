@@ -1,0 +1,29 @@
+name: Game profile
+description: Propose settings that make a game work, so MacWin can mark it supported.
+title: "[Profile] <game name>"
+labels: [game-profile]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A profile is a small JSON file (see [docs/profile-schema.md](https://github.com/Framor81/MacWin/blob/main/docs/profile-schema.md)). You can open a pull request with it directly, or describe what worked here and someone will turn it into one.
+  - type: input
+    id: game
+    attributes:
+      label: Game and Steam app ID
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: What made it work
+      description: Renderer (D3DMetal, DXMT, DXVK), launch options, executable, environment variables, file changes.
+    validations:
+      required: true
+  - type: textarea
+    id: tested
+    attributes:
+      label: How you tested it
+      description: Your Mac and macOS version, and how far you played.
+    validations:
+      required: true

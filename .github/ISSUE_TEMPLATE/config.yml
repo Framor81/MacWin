@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/Framor81/MacWin/discussions
+    about: Ask for help, share a setup or suggest a feature.
+  - name: Setup guide
+    url: https://github.com/Framor81/MacWin/blob/main/docs/isaac-setup.md
+    about: Step-by-step setup and fixes for common problems.

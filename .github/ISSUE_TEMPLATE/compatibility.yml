@@ -1,33 +1,57 @@
-name: Compatibility Report
-description: Report whether the workaround works on your Mac.
+name: Compatibility report
+description: Tell us how a game ran with MacWin, working or not.
+title: "[Game] <game name>: works / partly works / doesn't start"
+labels: [compatibility-report]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! Every report helps the next person, and enough good reports turn a game from **Untested** into a supported profile.
+        Please only report games you own and play through your own Steam account.
+  - type: input
+    id: game
+    attributes:
+      label: Game and Steam app ID
+      description: The app ID is the number in the game's Steam store URL.
+      placeholder: "Hades, 1145360"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Plays well
+        - Plays with problems
+        - Reaches the menu, then fails
+        - Doesn't start
+    validations:
+      required: true
   - type: input
     id: environment
     attributes:
-      label: Mac chip and macOS version
+      label: Mac and macOS
+      placeholder: "MacBook Air M2, macOS 15.6"
     validations:
       required: true
   - type: input
     id: versions
     attributes:
-      label: MacWin, Sikarugir template, and Wine engine versions
-    validations:
-      required: true
-  - type: input
-    id: game
-    attributes:
-      label: Game version, installed DLC, and mods
+      label: MacWin version
+      description: Shown in MacWin's About page.
+      placeholder: "0.2.0"
     validations:
       required: true
   - type: textarea
-    id: result
+    id: details
     attributes:
-      label: Steps and result
-      description: Did the menu appear, did saves load, and did gameplay work? Include any error text.
+      label: What happened
+      description: Did it reach the menu and gameplay? Any crashes, missing graphics or settings you changed? Include error text.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Redacted diagnostics
-      description: Review logs first. Remove usernames, personal paths, account IDs, and tokens. Never attach game files, a wrapper, a prefix, or Steam account files.
+      label: Logs (optional, redacted)
+      description: Help → Show Logs in Finder. Remove your username, personal paths, account IDs and tokens. Never attach game files, a wrapper, a prefix or Steam files.
+      render: text
