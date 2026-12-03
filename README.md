@@ -1,206 +1,207 @@
+<div align="center">
+
 # MacWin
 
-MacWin is a lightweight, free compatibility launcher for owned Windows Steam games on macOS through Sikarugir and Wine. No Windows VM, MacWin account, subscription, or paid compatibility product is required.
+**Play Windows-only Steam games you own on a Mac. Free, open source, no Windows VM.**
 
-**v0.1.0a1 is a public alpha of MacWin, not an official Isaac port.** MacWin is not affiliated with or endorsed by Nicalis, Edmund McMillen, Valve, Apple, or Sikarugir. It runs the Windows game through a compatibility layer. Users supply their own Steam account and purchased games.
+[![Tests](https://github.com/Framor81/MacWin/actions/workflows/ci.yml/badge.svg)](https://github.com/Framor81/MacWin/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Framor81/MacWin?include_prereleases&label=release)](https://github.com/Framor81/MacWin/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)
 
-## Install the Alpha
+</div>
 
-Download `macwin-0.1.0a1-py3-none-any.whl` from [Releases](https://github.com/Framor81/MacWin/releases), then install it with Python 3.10 or later:
+MacWin is a small command-line launcher that gets The Binding of Isaac: Repentance, a Windows-only Steam game, running on Apple Silicon. It drives the free [Sikarugir](https://github.com/Sikarugir-App/Sikarugir) Wine wrapper and the real Windows Steam client, so you sign in to your own account and play the copy you already bought.
+
+<!-- Add a screenshot or short GIF of the game running here, e.g. docs/media/isaac-on-mac.png -->
+
+> [!NOTE]
+> **This is an early alpha, and the claims here are deliberately narrow.** One game is confirmed, on one Mac (Apple M4, last tested July 22, 2026). If you try it on yours, a two-minute [compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml) is the most useful contribution there is.
+
+## What works today
+
+| Game | Status | Evidence |
+| --- | --- | --- |
+| The Binding of Isaac: Repentance | Launches on the test Mac | Opened on one Apple M4 Mac with Sikarugir and Rosetta 2. Disabling mods helped after a later crash. |
+| MECCHA CHAMELEON | Not working yet | The game expects a Windows graphics card with Direct3D support, and none of the free translation layers tried so far satisfy it on Apple Silicon. A workaround is still being investigated; see the [trial log](docs/trial-log.md). |
+
+Not yet tested: Repentance+, online co-op, REPENTOGON, Intel Macs, external Steam libraries, and arbitrary Workshop mods. Unit tests and CI check the tool, not gameplay.
+
+## Quick start
+
+You need an Apple Silicon Mac, Python 3.10 or later, and a Steam account that owns the game. Sikarugir currently lists macOS 14.6 or later.
+
+**1. Install MacWin**
 
 ```sh
-python3 -m venv "$HOME/.local/share/macwin/venv"
-source "$HOME/.local/share/macwin/venv/bin/activate"
-python -m pip install "$HOME/Downloads/macwin-0.1.0a1-py3-none-any.whl"
-macwin --version
-macwin doctor
+brew install pipx
 ```
 
-Follow the [Isaac setup guide](docs/isaac-setup.md) to create your own Sikarugir wrapper and install Windows Steam. The CLI has no third-party runtime dependencies. It does not bundle a configured wrapper, Wine, Steam, Rosetta, game files, or Microsoft/Apple DLLs.
+```sh
+pipx install https://github.com/Framor81/MacWin/releases/download/v0.1.0a1/macwin-0.1.0a1-py3-none-any.whl
+```
 
-For an existing wrapper:
+No pipx? A plain virtual environment works too:
+
+```sh
+python3 -m venv ~/.local/share/macwin/venv && ~/.local/share/macwin/venv/bin/pip install https://github.com/Framor81/MacWin/releases/download/v0.1.0a1/macwin-0.1.0a1-py3-none-any.whl
+```
+
+With the virtual environment, run `source ~/.local/share/macwin/venv/bin/activate` in each new Terminal before using `macwin`.
+
+**2. Create your wrapper and install Windows Steam** (about 15 minutes, once)
+
+Follow the [Isaac setup guide](docs/isaac-setup.md). You create a Sikarugir wrapper, install Windows Steam inside it, sign in, and download the game. This part is manual in the alpha.
+
+**3. Attach and play**
 
 ```sh
 macwin prefix attach-sikarugir steam-main --wrapper "$HOME/Applications/Sikarugir/MacWin.app"
-macwin steam apps
-macwin launch dry-run repentance
+```
+
+```sh
+macwin doctor
+```
+
+```sh
 macwin launch run repentance
 ```
 
-In a new Terminal, activate the same virtual environment before using `macwin`. To restart Windows Steam and Isaac, use `macwin launch stop` followed by `macwin launch run repentance`. Stop closes every game in the selected prefix.
+If Steam or Wine gets stuck, `macwin launch stop` closes everything in the wrapper so you can launch again.
 
-## Compatibility
+## What it does for you
 
-| Game | Evidence | Status |
-| --- | --- | --- |
-| The Binding of Isaac: Repentance | Previously opened on one Apple M4 Mac using Sikarugir and Rosetta 2; disabling mods helped after a crash | Alpha workaround, more machines need testing |
-| MECCHA CHAMELEON | Direct3D initialization failures; game build rejects Vulkan | Experimental and graphics-blocked |
-
-The last recorded gameplay test is July 22, 2026. A launched process does not prove the game reached its menu. New game updates, Repentance+, online co-op, REPENTOGON, Intel Macs, external Steam libraries, and arbitrary Workshop mods have not been validated for this alpha. Unit tests and CI check the tool, not gameplay. See the [release notes](docs/releases/v0.1.0a1.md).
-
-The project is an external tool, not an in-game mod. A mod can change game content after the game is already running. This project helps prepare the environment needed before the Windows executable can run on macOS.
-
-## Principles
-
-- Free: no payments, donations, subscriptions, or paid service dependencies in MacWin.
-- Lightweight: keep the core CLI dependency-free and fast.
-- Steam-only: launch through legitimate Steam ownership and runtime flows.
-- Per-game profiles: avoid global tweaks that break other games.
-- Clear records: every game fix should be captured in a readable profile.
-- No redistribution: never ship game files, Steam files, cracked executables, or proprietary DLLs.
-
-## Initial Game Profiles
-
-- MECCHA CHAMELEON
-- The Binding of Isaac: Repentance
-
-Each profile records Steam app ids, platform status, graphics translation options, known risks, and launch assumptions.
-
-## Why Windows Steam Matters
-
-The normal macOS Steam client often cannot install Windows-only games. The realistic path is:
+`macwin doctor` checks the machine before you spend time on setup:
 
 ```text
-macOS
-  -> free compatibility runner
-    -> Windows Steam in a dedicated prefix
-      -> owned Windows Steam game
+$ macwin doctor
+System doctor
+=============
+macOS: info (15.7.3)
+CPU: info (arm64)
+Rosetta: ok (installed)
+open: ok (macOS app launcher found)
+Runner: ok (Sikarugir preferred; detected Sikarugir, Wine)
+Steam: ok (1 likely root found)
 ```
 
-The tool should make that setup understandable and repeatable.
+`macwin launch dry-run` prints the exact command it would run, and changes nothing:
 
-## Compatibility Stack
+```text
+$ macwin launch dry-run repentance
+Dry-run launch: The Binding of Isaac: Repentance
+================================================
+Profile id: repentance
+Prefix: ~/Applications/Sikarugir/MacWin.app/Contents/SharedSupport/prefix
+Prefix ready: yes
+Runner: Sikarugir
+Steam app installed: yes
 
-- Sikarugir's bundled Wine for Windows APIs, with standalone Wine as a fallback
-- DXVK or D3DMetal-style translation for DirectX graphics
-- Rosetta 2 on Apple Silicon when x86_64 code is involved
-- A user-created wrapper; the original trial shared one prefix between both games
-- Windows Steam inside the prefix for Steam-only games
-
-## Easy Launch Commands
-
-These source-checkout commands still work. For a fresh source install:
-
-```sh
-git clone https://github.com/Framor81/MacWin.git
-cd MacWin
-git checkout v0.1.0a1
+Command:
+WINEPREFIX=... wine '.../Program Files (x86)/Steam/steam.exe' -applaunch 250900
+Log path: ~/Library/Logs/MacWin/repentance/latest.log
 ```
 
-Launch The Binding of Isaac: Repentance:
+It also gives you:
 
-```sh
-PYTHONPATH=src python3 -m macgamebridge launch run repentance
+- **Per-game profiles.** Each game's app ids, renderer options, and known risks live in one readable [JSON file](src/macgamebridge/data/profiles), so a fix for one game cannot break another.
+- **Reversible fixes.** `macwin fixes apply` saves a backup before it edits anything, and `macwin fixes undo` restores it.
+- **Launch logs.** Every run writes to `~/Library/Logs/MacWin`, and `macwin launch summary` condenses the last one.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[macwin CLI] --> B[Sikarugir wrapper<br/>Wine + Rosetta 2]
+    B --> C[Windows Steam<br/>your own login]
+    C --> D[Your purchased<br/>Windows game]
 ```
 
-Launch MECCHA CHAMELEON:
+The macOS Steam client will not install Windows-only games. MacWin's path is to run the Windows Steam client inside a dedicated Wine prefix and let Steam handle ownership, downloads, and login exactly as it does on Windows. MacWin finds the wrapper, checks that the game is installed, builds the launch command, and records what happened.
 
-```sh
-PYTHONPATH=src python3 -m macgamebridge launch run meccha-chameleon
-```
+MacWin is an external tool, not a mod and not a port. It prepares the environment the Windows executable needs before it can start.
 
-Stop Wine, Windows Steam, or stuck game sessions:
+## Why you can trust it
 
-```sh
-PYTHONPATH=src python3 -m macgamebridge launch stop
-```
+- **No telemetry and no network calls.** MacWin has no upload command. Its state stays in `~/Library/Application Support/MacWin`.
+- **It never sees your Steam password.** You sign in inside the Steam window. MacWin does not ask for, read, or store credentials.
+- **Nothing proprietary is bundled.** No game files, Steam files, Wine builds, or Microsoft or Apple DLLs. You install those from their official sources.
+- **Zero runtime dependencies.** The CLI is standard-library Python, small enough to read in an afternoon.
+- **It leaves macOS security alone.** MacWin does not disable Gatekeeper or strip quarantine attributes.
+- **Releases are checked.** Each release ships a `SHA256SUMS` file, and CI runs the test suite and package checks on macOS and Linux for every push.
+- **No money involved.** No account, subscription, donations, or paid service.
 
-Check whether MacWin sees both Steam games:
+## FAQ
 
-```sh
-PYTHONPATH=src python3 -m macgamebridge steam apps steam-main
-```
+**Do I need to own the game?**
+Yes. MacWin launches games through your own Steam account and does not work with pirated copies.
 
-MECCHA should be launched through MacWin for now, not with Steam's Play button, because MacWin bypasses the top-level Unreal prerequisite bootstrapper that can show the VC++ dialog. On Apple Silicon, the current reproducible MECCHA trial path launches the shipping executable directly with Unreal's `-d3d12` flag through Sikarugir's D3DMetal renderer:
+**Is this an official port?**
+No. It runs the unmodified Windows version through a compatibility layer. MacWin is not affiliated with or endorsed by Nicalis, Edmund McMillen, Valve, Apple, or Sikarugir.
 
-```sh
-PYTHONPATH=src python3 -m macgamebridge launch run meccha-chameleon
-```
+**Will it run my other Windows games?**
+Maybe, but only the games in the table above have profiles. Adding one is a JSON file plus testing; see the [profile schema](docs/profile-schema.md).
 
-MECCHA is not a working game in this alpha. The command below only reproduces its experimental launch path:
+**Why not a Windows VM or a paid compatibility app?**
+Those work too. MacWin is for people who want a free setup they can inspect, with each game's quirks written down in a profile instead of spread across forum posts.
 
-```sh
-PYTHONPATH=src python3 -m macgamebridge launch stop
-PYTHONPATH=src python3 -m macgamebridge launch run meccha-chameleon
-```
+**Does it work on Intel Macs?**
+Untested. Reports are welcome.
 
-Current finding: DXMT and D3DMetal D3D11 attempts still logged Wine's built-in D3D11 feature-level failure on the M4 test machine. Vulkan reached MoltenVK, but MECCHA reported `Unable to launch with RHI 'Vulkan' since the project is not configured to support it.` D3D12 through D3DMetal created a MoltenVK device, then the process exited without a fresh Unreal crash report. Treat MECCHA as graphics-blocked on the current free Sikarugir/Wine stack.
+## Help wanted
 
-## Quick Start
+The fastest way to make MacWin useful is evidence from more Macs.
 
-```sh
-PYTHONPATH=src python3 -m macgamebridge list
-PYTHONPATH=src python3 -m macgamebridge doctor
-PYTHONPATH=src python3 -m macgamebridge doctor --json
-PYTHONPATH=src python3 -m macgamebridge steam-paths
-PYTHONPATH=src python3 -m macgamebridge steam bootstrap-plan
-PYTHONPATH=src python3 -m macgamebridge steam apps steam-main
-PYTHONPATH=src python3 -m macgamebridge tooling
-PYTHONPATH=src python3 -m macgamebridge checkpoints
-PYTHONPATH=src python3 -m macgamebridge plan repentance
-PYTHONPATH=src python3 -m macgamebridge profile repentance
-PYTHONPATH=src python3 -m macgamebridge launch dry-run repentance
-PYTHONPATH=src python3 -m macgamebridge launch run repentance
-PYTHONPATH=src python3 -m macgamebridge launch summary repentance
-PYTHONPATH=src python3 -m macgamebridge launch stop
-```
+- **Tried it?** File a [compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), whether it worked or not.
+- **Know Wine graphics?** MECCHA CHAMELEON is the open problem. The [trial log](docs/trial-log.md) lists every renderer tried so far, and ideas are welcome.
+- **Want another game supported?** Open an issue with the Steam app id and what happens when you launch it.
+- **Want to contribute code?** Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [roadmap](docs/roadmap.md).
 
-`launch stop` asks Wine to shut down the active prefix, then signals any parent `wine` launchers started by MacWin. If macOS still reports stuck processes after SIGKILL, they are likely in uninterruptible wait and may require logout or restart.
+If MacWin saved you from setting up a Windows VM, a star helps other Mac players find it.
 
-For Isaac mod troubleshooting, close the game and inspect `macwin fixes plan repentance`, then apply only `macwin fixes apply repentance --fix-id isaac-disable-mods`. This saves `options.ini.macwin-mods-backup` before setting `EnableMods=0`. After closing Isaac, `macwin fixes undo repentance --fix-id isaac-disable-mods` restores that full settings snapshot. The fix discovers Wine usernames and refuses to select between several separate settings files. Historical MECCHA renderer experiments require an explicit `--fix-id`.
+<details>
+<summary><b>Command reference</b></summary>
 
-## Privacy and Sharing
+| Command | What it does |
+| --- | --- |
+| `macwin list` | List supported game profiles |
+| `macwin doctor` (`--json`) | Check macOS, Rosetta, runner, and Steam prerequisites |
+| `macwin prefix attach-sikarugir <name> --wrapper <path>` | Register your Sikarugir wrapper |
+| `macwin prefix status` | Show the attached prefix and whether Windows Steam is in it |
+| `macwin steam apps` | List Steam games installed in the prefix |
+| `macwin plan <game>` | Show the launch strategy for a profile |
+| `macwin profile <game>` | Print a profile as JSON |
+| `macwin launch dry-run <game>` | Print the launch command without running it |
+| `macwin launch run <game>` | Launch the game through Windows Steam |
+| `macwin launch summary <game>` | Summarize the last launch log |
+| `macwin launch stop` | Shut down Wine, Steam, and every game in the prefix |
+| `macwin fixes plan <game>` | List available fixes and their backup paths |
+| `macwin fixes apply <game> --fix-id <id>` | Apply one fix after saving a backup |
+| `macwin fixes undo <game> --fix-id <id>` | Restore the backup |
+| `macwin tooling` | Show the free external tooling plan |
+| `macwin state` | Show where MacWin keeps its local files |
 
-Share this repository or its release URL. Never upload your configured `MacWin.app`, Wine prefix, Steam folder, game executable, DLLs, saves, logs, or login files. Friends create their own wrapper and install their own games.
+If Isaac crashes with mods installed, close the game and run `macwin fixes apply repentance --fix-id isaac-disable-mods`. It sets `EnableMods=0` in `options.ini` after saving `options.ini.macwin-mods-backup`.
 
-MacWin has no telemetry or upload command. Metadata lives in `~/Library/Application Support/MacWin`, and launch logs live in `~/Library/Logs/MacWin`. Review and redact logs before posting an issue. MacWin never asks for Steam credentials; Steam manages its own login state inside your private wrapper.
+`launch stop` asks Wine to shut down the prefix, then signals the launchers MacWin started. If macOS still shows stuck processes afterwards, a logout or restart may be needed.
 
-Only MacWin's code, profiles, and documentation are covered by the [MIT license](LICENSE). Third-party software and games have their own terms.
+</details>
 
 ## Development
 
 ```sh
-PYTHONPATH=src python3 -m unittest discover
-python3 -m pip install build
-python3 -m build
-python3 scripts/check-release.py dist
-```
-
-Convenience commands:
-
-```sh
+git clone https://github.com/Framor81/MacWin.git
+cd MacWin
 make test
-make doctor
-make setup-guide
-make checkpoints
-make state
 ```
 
-## Current Shape
+Run the CLI from a checkout with `PYTHONPATH=src python3 -m macgamebridge <command>`. Build and verify release files with `make package`. Set `MACGAMEBRIDGE_PROFILE_DIR` to load profiles from another directory while experimenting.
 
-This repo currently provides:
+More detail: [architecture](docs/architecture.md), [profile schema](docs/profile-schema.md), [runnability model](docs/runnability-model.md), [login model](docs/login-model.md), [packaging](docs/packaging.md), [trial log](docs/trial-log.md), and the [v0.1.0a1 release notes](docs/releases/v0.1.0a1.md).
 
-- A lightweight CLI
-- Profile validation
-- System diagnostics
-- Free runner discovery
-- Steam path discovery
-- Launch-plan rendering
-- Focused unit tests
-- Architecture and profile documentation
-- Free tooling and login model documentation
-- Engineering checkpoints
+## Sharing and license
 
-The working engineering roadmap lives at [docs/WORKING_ROADMAP.md](docs/WORKING_ROADMAP.md).
+Share this repository or a release link. Do not share your configured wrapper, Wine prefix, Steam folder, game files, saves, or logs; each person creates their own wrapper and installs their own games. Review and redact logs before posting them in an issue.
 
-## Next Step Note
-
-Add Gatekeeper-aware runner diagnostics. MacWin should detect when Wine Stable is installed but blocked by macOS Gatekeeper and show clear approval steps instead of letting users hit the confusing "Apple could not verify Wine Stable is free of malware" dialog.
-
-## Current Trial Result
-
-The Binding of Isaac base app `250900` is installed in the Sikarugir `MacWin.app` wrapper, and the first manual run opened successfully on 2026-07-22. After a later `isaac-ng.exe` page fault, the OpenAL experiment was undone because it prevented launch. The active Isaac checkpoint is now the reversible `isaac-disable-mods` fix, which sets `EnableMods=0` in `options.ini` after saving a backup.
-
-MECCHA CHAMELEON app `4704690` is installed. The VC++ 2015-2022 x64 redistributable is present in the prefix, and MacWin now has reversible `meccha-app-local-vcrun2022-x64` and `meccha-app-local-dxmt-renderer` fixes. Because the top-level Unreal bootstrapper still shows the VC++ prerequisite dialog, the MECCHA profile launches `Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe` directly with `SteamAppId=4704690`. The current profile uses `-d3d12` with D3DMetal as the best reproducible free trial, but MECCHA is currently marked graphics-blocked on this M4 setup.
-
-The alpha adds portable profile packaging and targeted fix selection. The next milestone is clean-machine Isaac validation and renderer/Gatekeeper diagnostics. Profiles live in `src/macgamebridge/data/profiles`; `MACGAMEBRIDGE_PROFILE_DIR` overrides the directory for experiments.
+MacWin's code, profiles, and documentation are under the [MIT license](LICENSE). Third-party software and games keep their own terms.
