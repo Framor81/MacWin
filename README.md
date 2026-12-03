@@ -24,7 +24,7 @@ Early alpha. Tried it? [Report your result](https://github.com/Framor81/MacWin/i
 ## Quick start
 
 ```sh
-pipx install https://github.com/Framor81/MacWin/releases/download/v0.1.0a2/macwin-0.1.0a2-py3-none-any.whl
+pipx install https://github.com/Framor81/MacWin/releases/download/v0.1.0a3/macwin-0.1.0a3-py3-none-any.whl
 ```
 
 Set up Sikarugir and Windows Steam once with the [setup guide](docs/isaac-setup.md), then:
@@ -50,6 +50,6 @@ MacWin finds your wrapper, checks the game is installed, builds the launch comma
 
 ## Links
 
-[Setup guide](docs/isaac-setup.md) · [Trial log](docs/trial-log.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.1.0a2.md)
+[Setup guide](docs/isaac-setup.md) · [Trial log](docs/trial-log.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.1.0a3.md)
 
 Not affiliated with Nicalis, Valve, Apple, or Sikarugir. MIT licensed; games and third-party tools keep their own terms. Don't share your wrapper, prefix, or game files.
