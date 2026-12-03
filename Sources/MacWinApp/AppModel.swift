@@ -52,12 +52,13 @@ struct LibraryItem: Identifiable, Equatable {
     var installed: Bool
     var cover: URL?
     var hero: URL?
+    var installDir: URL?
     var logo: URL?
     var id: String { profile.id }
     var rating: Rating { tested ? Rating(profile) : .untested }
 
     static func == (a: LibraryItem, b: LibraryItem) -> Bool {
-        a.id == b.id && a.installed == b.installed && a.cover == b.cover && a.hero == b.hero && a.logo == b.logo
+        a.id == b.id && a.installed == b.installed && a.cover == b.cover && a.installDir == b.installDir && a.hero == b.hero && a.logo == b.logo
     }
 }
 
@@ -78,6 +79,8 @@ struct LibraryItem: Identifiable, Equatable {
     var selection: String?
     var status: [String: String] = [:]  // game id → what it's doing
     var busy: Set<String> = []
+    var running: [String: [Int32]] = [:]  // game id → its Wine processes
+    var launching: [String: Date] = [:]   // Play was clicked; waiting for the game to appear
 
     var settingUp = false
     var setupStep = 0
@@ -121,6 +124,12 @@ struct LibraryItem: Identifiable, Equatable {
             let library = ready ? self.loadLibrary(prefix!.path) : ((try? loadProfiles()) ?? []).map {
                 LibraryItem(profile: $0, tested: true, installed: false)
             }
+            var running: [String: [Int32]] = [:]
+            if let prefix, ready {
+                let dirs = library.compactMap(\.installDir)
+                let pids = runningGames(prefix: prefix.path, installDirs: dirs)
+                for item in library { if let dir = item.installDir, let found = pids[dir] { running[item.id] = found } }
+            }
             DispatchQueue.main.async {
                 self.creatorInstalled = creator
                 self.sikarugir = files || ready ? .ok("Template and Wine engine ready")
@@ -131,6 +140,12 @@ struct LibraryItem: Identifiable, Equatable {
                     : .needed("Not set up yet. Set Up builds it and opens Steam so you can sign in.")
                 self.steam = steam
                 if self.library != library { self.library = library }
+                self.running = running
+                for id in running.keys { self.launching[id] = nil; self.status[id] = nil }
+                for (id, started) in self.launching where Date().timeIntervalSince(started) > 120 {
+                    self.launching[id] = nil
+                    self.status[id] = "The game didn't appear. Check Steam for a message, or Help → Show Logs."
+                }
                 self.loaded = true
                 self.refreshing = false
             }
@@ -142,9 +157,10 @@ struct LibraryItem: Identifiable, Equatable {
         let profiled = Set(profiles.map(\.primaryAppID))
         func item(_ profile: GameProfile, tested: Bool) -> LibraryItem {
             let id = profile.primaryAppID
-            return LibraryItem(profile: profile, tested: tested,
-                               installed: (try? appStatus(prefix: prefix, appID: id).installed) ?? false,
+            let app = try? appStatus(prefix: prefix, appID: id)
+            return LibraryItem(profile: profile, tested: tested, installed: app?.installed ?? false,
                                cover: artwork(prefix: prefix, appID: id, .cover), hero: artwork(prefix: prefix, appID: id, .hero),
+                               installDir: app?.installDir,
                                logo: artwork(prefix: prefix, appID: id, .logo))
         }
         let others = installedGames(prefix: prefix).filter { !profiled.contains($0.appID) }
@@ -179,17 +195,33 @@ struct LibraryItem: Identifiable, Equatable {
     /// Make sure Windows Steam is open and signed in, then start the game.
     func play(_ game: GameProfile) {
         busy.insert(game.id)
-        status[game.id] = steam == .signedIn ? "Starting…" : "Opening Steam. Sign in there to continue…"
+        launching[game.id] = Date()
+        status[game.id] = steam == .signedIn ? nil : "Opening Steam. Sign in there to continue…"
         if steam != .signedIn { bringSteamForward(after: 4) }
         let prefixID = self.prefixID, paths = self.paths
         work {
             try signIn(prefixID: prefixID, paths: paths, timeout: 600)
-            DispatchQueue.main.async { self.status[game.id] = "Starting…" }
+            DispatchQueue.main.async { self.status[game.id] = nil }
             let result = try launchProfile(game, prefixID: prefixID, paths: paths, say: { _ in })
             if let blocker = result.summary.blockers.first { throw MacWinError(blocker) }
         } done: { ok in
             self.busy.remove(game.id)
-            self.status[game.id] = ok ? "Launched. The game opens in its own window." : nil
+            self.launching[game.id] = ok ? Date() : nil  // the 2-minute wait for the game starts now
+        }
+    }
+
+    /// Close just this game (not Steam): ask politely, then force it after a few seconds.
+    func stop(_ game: GameProfile) {
+        guard let pids = running[game.id] else { return }
+        busy.insert(game.id)
+        status[game.id] = "Closing…"
+        work {
+            pids.forEach { kill($0, SIGTERM) }
+            Thread.sleep(forTimeInterval: 3)
+            pids.forEach { kill($0, SIGKILL) }
+        } done: { _ in
+            self.busy.remove(game.id)
+            self.status[game.id] = nil
         }
     }
 

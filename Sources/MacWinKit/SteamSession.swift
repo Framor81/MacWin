@@ -72,3 +72,27 @@ public func ensureSteamSignedIn(prefix: URL, wine: String, steamExe: URL, launch
     }
     return "Windows Steam is not signed in. Sign in to Steam in the wrapper, then launch again."
 }
+
+/// Process ids of games running from this prefix, keyed by install folder.
+///
+/// Steam starts games under their Windows path (`C:\...\steamapps\common\<game>\`), which
+/// every wrapper shares, so a Windows-path match also has to hold files open in this
+/// prefix's copy of the folder. Games MacWin starts directly show their Mac path.
+public func runningGames(prefix: URL, installDirs: [URL], run: ([String]) -> String = { run($0).output }) -> [URL: [Int32]] {
+    guard !installDirs.isEmpty else { return [:] }
+    var found: [URL: [Int32]] = [:]
+    for line in run(["/bin/ps", "-axo", "pid=,command="]).split(separator: "\n") {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard let space = trimmed.firstIndex(of: " "), let pid = Int32(trimmed[..<space]) else { continue }
+        let command = trimmed[trimmed.index(after: space)...].lowercased()
+        for dir in installDirs {
+            let mac = dir.path.lowercased() + "/"
+            let windows = "\\steamapps\\common\\" + dir.lastPathComponent.lowercased() + "\\"
+            if command.contains(mac) || (command.contains(windows)
+                && run(["/usr/sbin/lsof", "-Fn", "-p", String(pid)]).contains(dir.path + "/")) {
+                found[dir, default: []].append(pid)
+            }
+        }
+    }
+    return found
+}

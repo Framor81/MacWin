@@ -134,4 +134,18 @@ import Testing
                                                 lsof: "n\(other)steamclient.dll\n")))
         #expect(steamRunning(prefix, run: fake(ps: "  102 C:\\Program Files (x86)\\Steam\\steam.exe\n", lsof: "n\(mine)steamclient.dll\n")))
     }
+
+    @Test func runningGamesFindsGamesFromThisPrefixOnly() {
+        let isaac = URL(fileURLWithPath: mine + "steamapps/common/The Binding of Isaac Rebirth")
+        let meccha = URL(fileURLWithPath: mine + "steamapps/common/MECCHA CHAMELEON")
+        let ps = """
+          201 C:\\Program Files (x86)\\Steam\\steamapps\\common\\The Binding of Isaac Rebirth\\isaac-ng.exe
+          202 \(meccha.path)/Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe -d3d12
+          203 C:\\Program Files (x86)\\Steam\\steam.exe -silent
+        """
+        let mineOpen = runningGames(prefix: prefix, installDirs: [isaac, meccha], run: fake(ps: ps, lsof: "n\(isaac.path)/resources/x.a\n"))
+        #expect(mineOpen[isaac] == [201] && mineOpen[meccha] == [202])
+        let otherOpen = runningGames(prefix: prefix, installDirs: [isaac], run: fake(ps: ps, lsof: "n\(other)steamapps/common/The Binding of Isaac Rebirth/x\n"))
+        #expect(otherOpen.isEmpty)
+    }
 }

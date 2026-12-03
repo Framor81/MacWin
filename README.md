@@ -53,7 +53,7 @@ macwin setup && macwin launch run repentance
 
 ## Links
 
-[Setup guide](docs/isaac-setup.md) · [Add a game](docs/profile-schema.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.0.md)
+[Setup guide](docs/isaac-setup.md) · [Add a game](docs/profile-schema.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.1.md)
 
 ## Legal
 

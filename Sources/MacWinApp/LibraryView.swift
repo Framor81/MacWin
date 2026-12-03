@@ -39,9 +39,9 @@ struct LibraryView: View {
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
                             ForEach(model.library) { item in
-                                CoverCard(item: item, selected: item.id == model.selected?.id)
+                                CoverCard(item: item, selected: item.id == model.selected?.id, running: model.running[item.id] != nil)
                                     .onTapGesture { model.selection = item.id }
-                                    .onTapGesture(count: 2) { if item.installed { model.play(item.profile) } }
+                                    .onTapGesture(count: 2) { if item.installed && model.running[item.id] == nil && model.launching[item.id] == nil { model.play(item.profile) } }
                                     .contextMenu { GameMenu(model: model, item: item) }
                             }
                         }
@@ -83,7 +83,22 @@ struct Hero: View {
                     Text(item.profile.name).font(.system(size: 34, weight: .bold)).foregroundStyle(.white).shadow(radius: 6)
                 }
                 HStack(spacing: 12) {
-                    if item.installed {
+                    if model.running[item.id] != nil {
+                        Button { model.stop(item.profile) } label: {
+                            Label("Stop", systemImage: "stop.fill").font(.title3.weight(.semibold)).padding(.horizontal, 22).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
+                        .disabled(model.busy.contains(item.id))
+                    } else if model.launching[item.id] != nil {
+                        Button {} label: {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small).tint(.white)
+                                Text("Starting…").font(.title3.weight(.semibold))
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.borderedProminent).tint(.green.opacity(0.7)).controlSize(.large).disabled(true)
+                    } else if item.installed {
                         Button { model.play(item.profile) } label: {
                             Label("Play", systemImage: "play.fill").font(.title3.weight(.semibold)).padding(.horizontal, 22).padding(.vertical, 6)
                         }
@@ -100,8 +115,13 @@ struct Hero: View {
                     if model.busy.contains(item.id) { ProgressView().controlSize(.small).tint(.white) }
                     VStack(alignment: .leading, spacing: 4) {
                         Pill(text: item.rating.label, color: item.rating.color, onDark: true)
-                        if let status = model.status[item.id] {
+                        if model.running[item.id] != nil {
+                            Label("Running", systemImage: "circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
+                                .symbolEffect(.pulse)
+                        } else if let status = model.status[item.id] {
                             Text(status).font(.callout).foregroundStyle(.white.opacity(0.85))
+                        } else if model.launching[item.id] != nil {
+                            Text("Steam is starting the game. It opens in its own window.").font(.callout).foregroundStyle(.white.opacity(0.85))
                         } else if !item.tested {
                             Text("No MacWin profile yet. Steam starts it with default settings.").font(.callout).foregroundStyle(.white.opacity(0.7))
                         }
@@ -118,6 +138,7 @@ struct Hero: View {
 struct CoverCard: View {
     let item: LibraryItem
     let selected: Bool
+    var running = false
     @State private var hovering = false
 
     var body: some View {
@@ -138,6 +159,7 @@ struct CoverCard: View {
                 .saturation(item.installed ? 1 : 0)
                 .opacity(item.installed ? 1 : 0.55)
                 if !item.installed { Pill(text: "Not installed", color: .black, onDark: true).padding(8) }
+                if running { Pill(text: "● Running", color: .green, onDark: true).padding(8) }
             }
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? accent : .clear, lineWidth: 3))
             .shadow(color: .black.opacity(hovering ? 0.35 : 0.18), radius: hovering ? 12 : 5, y: hovering ? 6 : 3)
@@ -157,7 +179,10 @@ struct GameMenu: View {
     let item: LibraryItem
 
     var body: some View {
-        if item.installed {
+        if model.running[item.id] != nil {
+            Button("Stop Game") { model.stop(item.profile) }
+            Button("Show Game Folder") { model.showGameFolder(item.profile) }
+        } else if item.installed {
             Button("Play") { model.play(item.profile) }
             Button("Show Game Folder") { model.showGameFolder(item.profile) }
         } else {

@@ -1,6 +1,6 @@
 import Foundation
 
-public let version = "0.2.0"
+public let version = "0.2.1"
 public let defaultPrefixID = "steam-main"
 
 public struct AppPaths: Equatable {
