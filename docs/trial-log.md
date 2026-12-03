@@ -2,6 +2,10 @@
 
 Raw notes from the maintainer's test machine (Apple M4, Sikarugir wrapper, Rosetta 2). These are observations, not compatibility guarantees. The user-facing summary lives in the [README](../README.md).
 
+**0.2.0 (Swift, 2026-12-03):** the Swift `macwin` matched the Python CLI's output on 21 read-only commands. MECCHA's `diagnose` showed D3DMetal loaded and rendering, and Isaac played from both the Swift CLI and the app's Play button, including signing in to Steam from the app.
+
+One finding: Steam allows one signed-in client per account. Signing in to a second wrapper's Steam logs the first one out, and MacWin's sidebar then shows **Not signed in** for it.
+
 ## The Binding of Isaac: Repentance
 
 **Status (2026-12-03): plays on the M4 test Mac** with `macwin launch run repentance`, Workshop mods enabled (External Item Descriptions, Stats+, True Co-op and others). No fixes were needed for this run.

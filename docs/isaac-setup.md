@@ -1,51 +1,51 @@
-# Setup
+# Setup Guide
 
-Get Windows Steam running on an Apple Silicon Mac, then play The Binding of Isaac: Repentance. Takes about 5 minutes, once.
+Get Windows Steam running on an Apple Silicon Mac and play The Binding of Isaac: Repentance or any other game you own. Takes about 5 minutes, once. You need macOS 14 or later and a Steam account that owns the game.
 
-## 1. Install the tools
+## 1. Install MacWin
 
-You need macOS 14.6 or later and Python 3.10 or later. Install MacWin as shown in the [README](../README.md), then Sikarugir and Rosetta 2:
+[Download the latest release](https://github.com/Framor81/MacWin/releases/latest), unzip it and drag **MacWin** to Applications.
 
-```sh
-brew install --cask Sikarugir-App/sikarugir/sikarugir
-```
+MacWin isn't notarized by Apple yet, so the first time you open it macOS says it can't verify the developer:
 
-```sh
-softwareupdate --install-rosetta --agree-to-license
-```
+1. Click **Done**. Don't move it to the Trash.
+2. Open **System Settings → Privacy & Security** and scroll to **"MacWin" was blocked**.
+3. Click **Open Anyway** and confirm with your password or Touch ID.
 
-Open **Sikarugir Creator** once and let it download a template and a Wine engine. You don't need to create a wrapper in it.
+MacWin never asks you to turn off Gatekeeper. You can check the download against `SHA256SUMS` on the release page.
 
-## 2. Set up Windows Steam
+## 2. Follow the Setup checklist
 
-```sh
-macwin setup
-```
+MacWin opens on **Setup** until everything is ready:
 
-This creates `~/Applications/Sikarugir/MacWin Steam.app`, downloads Steam's installer from Valve, installs Windows Steam in the wrapper and opens it. Steam updates itself for a few minutes, then asks you to sign in. Setup finishes once you're signed in. If anything fails, run it again: finished steps are skipped.
+| Step | What to do |
+| --- | --- |
+| Sikarugir | Click **Get Sikarugir** and install it, or run `brew install --cask Sikarugir-App/sikarugir/sikarugir`. Then click **Open Sikarugir Creator** once and let it download its template and Wine engine. You don't need to make a wrapper in it. |
+| Windows Steam | Click **Set Up**. MacWin creates `~/Applications/Sikarugir/MacWin Steam.app`, downloads Steam's installer from Valve and installs Windows Steam. Steam then updates itself for a few minutes. |
+| Sign in to Steam | Sign in in Steam's own window with your Steam account. The sidebar turns green: **Signed in to Steam**. |
+| Rosetta 2 | macOS offers to install it the first time Windows Steam starts, if it isn't already. |
 
-Already made a wrapper with Windows Steam by hand? Attach it instead: `macwin prefix attach-sikarugir --wrapper "$HOME/Applications/Sikarugir/MacWin.app"`.
+Each step checks whether it's already done, so if anything fails, click **Set Up** again.
 
-## 3. Install and launch
+Already made a wrapper with Windows Steam by hand? Click **Use Existing Wrapper…** at the bottom of Setup and choose it.
 
-In Windows Steam, install The Binding of Isaac: Rebirth with your DLC in the default library folder. Then:
+## 3. Play
 
-```sh
-macwin launch run repentance
-```
+1. In Windows Steam, install the game (for Isaac: The Binding of Isaac: Rebirth with your DLC) in the default library folder. **Install in Steam** in MacWin's Library opens the install page for you.
+2. In MacWin's **Library**, select the game and click **Play**. If Steam isn't signed in, MacWin opens it and waits for you.
 
 ## If something goes wrong
 
 | Problem | Fix |
 | --- | --- |
-| Steam or the game is stuck | `macwin launch stop`, then launch again. This closes everything in the wrapper. |
-| Isaac crashes with mods installed | Close the game, then `macwin fixes apply repentance --fix-id isaac-disable-mods`. Undo with `macwin fixes undo repentance --fix-id isaac-disable-mods`. |
-| `steam apps` doesn't list Isaac | Check it's in Steam's default library. Repentance DLC may not show separately, so confirm it in the game's title screen. |
-| macOS blocks an app | Check where it came from, then allow it in **System Settings → Privacy & Security** ([Apple's guide](https://support.apple.com/en-us/102445)). MacWin never disables Gatekeeper. |
-| Stuck processes after `launch stop` | Log out or restart. |
+| Steam or a game is stuck | **Steam → Stop Everything** (⌘.). This closes everything in the wrapper. |
+| "Not signed in" after signing in somewhere else | Steam allows one signed-in client per account. Click **Show Steam** and sign in again. |
+| Isaac crashes with mods installed | In the Library, choose **⋯ → Fixes…** and apply **Disable Isaac mods**. Undo it the same way. |
+| A game isn't in the Library | It must be installed in the wrapper's Windows Steam, not the Mac Steam app. |
+| An error mentions a log | **Help → Show Logs in Finder.** Logs stay on your Mac. |
 
-Not yet tested: Repentance+, online co-op, REPENTOGON, Intel Macs, and individual mods.
+Not yet tested: Repentance+, online co-op, REPENTOGON, Intel Macs and individual mods.
 
 ## Report your result
 
-Working or not, [file a compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml) with your Mac chip, macOS version, Sikarugir engine version, and whether you reached a run. Remove personal paths from any logs, and never attach your wrapper, game files, or Steam files.
+Working or not, [file a compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml) with your Mac chip, macOS version and whether you reached gameplay. Remove personal paths from any logs, and never attach your wrapper, game files or Steam files.

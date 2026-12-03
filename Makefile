@@ -1,16 +1,11 @@
-.PHONY: doctor list package test
-
-PYTHON ?= python3
-
-doctor:
-	PYTHONPATH=src $(PYTHON) -m macwin doctor
-
-list:
-	PYTHONPATH=src $(PYTHON) -m macwin list
+.PHONY: app run test
 
 test:
-	PYTHONPATH=src $(PYTHON) -m unittest discover
+	swift test
 
-package:
-	$(PYTHON) -m build
-	$(PYTHON) scripts/check-release.py dist --write-checksums
+app:
+	scripts/build-app.sh dist
+	python3 scripts/check-release.py dist
+
+run: app
+	open dist/MacWin.app

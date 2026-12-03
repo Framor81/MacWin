@@ -1,4 +1,4 @@
-name: Tests and Packages
+name: Tests and App
 
 on:
   push:
@@ -10,27 +10,17 @@ permissions:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest]
-        python: ['3.10', '3.13']
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python }}
-      - run: python -m unittest discover -v
-        env:
-          PYTHONPATH: src
-      - run: python -m pip install build
-      - run: python -m build
-      - run: python scripts/check-release.py dist
-      - run: python -m pip install --force-reinstall dist/*.whl
-      - name: Check installed CLI outside checkout
+      - run: swift --version
+      - run: swift test
+      - run: scripts/build-app.sh dist
+      - run: python3 scripts/check-release.py dist
+      - name: Run the bundled CLI from outside the checkout
         working-directory: ${{ runner.temp }}
         run: |
-          macwin --version
-          macwin profile repentance
-          macwin profile meccha-chameleon
+          ditto -x -k "$GITHUB_WORKSPACE"/dist/MacWin-*.zip .
+          MacWin.app/Contents/Helpers/macwin --version
+          MacWin.app/Contents/Helpers/macwin list
+          MacWin.app/Contents/Helpers/macwin profile meccha-chameleon

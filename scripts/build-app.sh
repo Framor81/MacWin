@@ -6,8 +6,6 @@ set -eu
 cd "$(dirname "$0")/.."
 out="${1:-dist}"
 version=$(sed -n 's/^public let version = "\(.*\)"/\1/p' Sources/MacWinKit/Paths.swift)
-profiles=profiles
-[ -f "$profiles/repentance.json" ] || profiles=src/macwin/data/profiles
 
 swift build -c release --arch arm64 --product MacWinApp
 swift build -c release --arch arm64 --product macwin
@@ -18,7 +16,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources/profiles"
 cp "$bin/MacWinApp" "$app/Contents/MacOS/MacWin"
 cp "$bin/macwin" "$app/Contents/Helpers/macwin"
-cp "$profiles"/*.json "$app/Contents/Resources/profiles/"
+cp profiles/*.json "$app/Contents/Resources/profiles/"
 
 # Icon, drawn by a script so the repository holds no binary art.
 icons=$(mktemp -d)
@@ -57,6 +55,6 @@ codesign --force --sign - "$app"
 
 zip="$out/MacWin-$version.zip"
 rm -f "$zip"
-ditto -c -k --keepParent "$app" "$zip"
+ditto -c -k --keepParent --norsrc --noextattr "$app" "$zip"
 (cd "$out" && shasum -a 256 "$(basename "$zip")" > SHA256SUMS)
 echo "Built $app ($(du -sh "$app" | cut -f1)) and $zip ($(du -h "$zip" | cut -f1))"

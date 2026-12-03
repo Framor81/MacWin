@@ -14,13 +14,19 @@ macOS compatibility needs to happen before that point. The tool has to prepare a
 
 ## Components
 
-- Profile registry: JSON files describing known games and their launch needs.
-- System doctor: checks macOS version, CPU architecture, Rosetta, Wine-compatible runners, Steam installation, and graphics translation options.
-- Steam locator: finds Steam libraries and installed app manifests.
-- Prefix manager: creates and maintains one isolated Wine prefix per game.
-- Runner backend: launches the game through a free Wine or Sikarugir path.
-- Log collector: captures runner logs and game stdout/stderr where possible.
-- UI layer: later, a native macOS app or menu-bar utility can sit on top of the CLI.
+MacWin is one Swift package. The app and the `macwin` CLI share `MacWinKit`, so they behave the same.
+
+| Piece | File | Job |
+| --- | --- | --- |
+| Profiles | `Profiles.swift` | Load and validate the JSON profiles in `profiles/` |
+| Steam library | `SteamLibrary.swift` | Read Windows Steam's app manifests and cached artwork |
+| Prefixes | `Prefixes.swift` | Record which Sikarugir wrapper backs each prefix |
+| Setup | `Setup.swift` | Clone the template, unpack the engine, build the prefix, install Steam |
+| Sign-in | `SteamSession.swift` | Tell whether this wrapper's Steam is running and signed in |
+| Launch | `Launch.swift` | Build the Wine environment and command for a game; start and stop it |
+| Fixes | `Fixes.swift` | Apply and undo a profile's `ini-set` and `copy-files` fixes |
+| Diagnostics | `Diagnostics.swift` | `doctor`, and which graphics layer a game loaded |
+| App | `Sources/MacWinApp` | Library, Setup and About windows |
 
 ## Free-First Backend Policy
 
@@ -43,15 +49,6 @@ Out of scope for the core path:
 - Bundled proprietary Apple or Microsoft components.
 - Downloading Steam game depots outside a user's legitimate account flow.
 
-## Early Milestones
-
-1. Profile schema and CLI inspection.
-2. Steam library/app manifest discovery.
-3. Prefix creation and runner detection.
-4. Dry-run command generation.
-5. Actual launch command.
-6. Per-game fixes and known-issue reporting.
-7. Native UI.
 
 ## CLI Boundaries
 

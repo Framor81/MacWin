@@ -1,5 +1,7 @@
 # Login Model
 
+> Historical design note from before MacWin became a Mac app (0.2.0). The current design is in [architecture.md](architecture.md).
+
 The project should not collect, store, proxy, or inspect Steam credentials.
 
 ## User Flow

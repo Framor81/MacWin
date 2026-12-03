@@ -1,8 +1,8 @@
 # Profile Schema
 
-A profile is one JSON file describing how to run one game. Adding a game means adding a profile; no Python is needed. Profiles live in `src/macwin/data/profiles/` and ship inside the package. Set `MACWIN_PROFILE_DIR` to load them from another folder while you experiment.
+A profile is one JSON file describing how to run one game. Adding a game means adding a profile; no Swift is needed. Profiles live in [`profiles/`](../profiles) and ship inside the app. Set `MACWIN_PROFILE_DIR` to load them from another folder while you experiment.
 
-Full example: [meccha-chameleon.json](../src/macwin/data/profiles/meccha-chameleon.json).
+Full example: [meccha-chameleon.json](../profiles/meccha-chameleon.json).
 
 ## Required
 
@@ -93,4 +93,4 @@ Unknown fix types and placeholders are rejected when profiles load.
 ## Rules
 
 - Never include account data, install-specific paths from your own Mac, or copied proprietary files.
-- If a game needs something these two fix types can't express, open an issue rather than adding game-specific Python.
+- If a game needs something these two fix types can't express, open an issue rather than adding game-specific code.

@@ -1,6 +1,6 @@
 import Foundation
 
-public let version = "0.2.0.dev0"
+public let version = "0.2.0"
 public let defaultPrefixID = "steam-main"
 
 public struct AppPaths: Equatable {
@@ -31,7 +31,7 @@ public func profileDir() -> URL {
         candidates.append(executable.deletingLastPathComponent().deletingLastPathComponent() / "Resources/profiles")
     }
     let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    candidates += [repo / "profiles", repo / "src/macwin/data/profiles"]
+    candidates.append(repo / "profiles")
     return candidates.first { dir in
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).contains { $0.hasSuffix(".json") }
     } ?? candidates[0]

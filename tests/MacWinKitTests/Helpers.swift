@@ -38,7 +38,7 @@ func writePlist(_ values: [String: Any], to app: URL) {
 /// The profiles shipped in this repository, independent of MACWIN_PROFILE_DIR.
 let shippedProfiles: URL = {
     let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    return [repo / "profiles", repo / "src/macwin/data/profiles"].first { ($0 / "repentance.json").exists }!
+    return repo / "profiles"
 }()
 
 func shipped(_ id: String) -> GameProfile { try! loadProfileFile(shippedProfiles / "\(id).json") }

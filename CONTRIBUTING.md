@@ -1,26 +1,34 @@
 # Contributing
 
-Keep the core project lightweight and understandable.
+MacWin is a small Swift package with no third-party dependencies. You need an Apple Silicon Mac and Xcode or its Command Line Tools (Swift 6).
 
-## Code Style
+```sh
+swift test        # run the tests
+make app          # build dist/MacWin.app and its zip, then check the zip
+make run          # build and open the app
+```
 
-- Prefer the Python standard library until an external dependency clearly pays for itself.
-- Keep modules small and named after their responsibility.
-- Add tests for profile parsing, launch planning, diagnostics, and command generation.
-- Use concise comments only when the code would otherwise be hard to reason about.
+| Folder | What's there |
+| --- | --- |
+| `Sources/MacWinKit` | Everything the app and CLI share: profiles, Steam library, prefixes, launch, sign-in, fixes, setup |
+| `Sources/MacWinApp` | The SwiftUI app |
+| `Sources/macwin` | The `macwin` command-line tool |
+| `profiles` | One JSON file per supported game |
+| `tests/MacWinKitTests` | Tests, using Swift Testing |
 
-## Compatibility Notes
+## Adding a game
 
-- Treat each game as its own profile.
-- Record confirmed behavior separately from guesses.
-- Keep legal boundaries explicit.
-- Never commit user account data, local Steam credentials, game binaries, or generated prefixes.
+Adding a game means adding a JSON profile; no Swift is needed. See [docs/profile-schema.md](docs/profile-schema.md). Rate only what you actually played, and record what you tried in [docs/trial-log.md](docs/trial-log.md).
 
-## Documentation
+## Rules
 
-When adding a behavior, update the closest relevant doc:
+- Keep the core in `MacWinKit`, so the app and the CLI behave the same.
+- Add a test for each behavior you add or fix.
+- Never commit account data, Steam credentials, game files, wrappers, prefixes or proprietary DLLs.
+- MacWin never strips quarantine, never disables Gatekeeper and never handles Steam passwords. Keep it that way.
 
-- `README.md` for user-facing commands.
-- `docs/architecture.md` for system design.
-- `docs/profile-schema.md` for profile fields.
-- `docs/roadmap.md` for planned work.
+## Releasing
+
+1. `make app`, then open `dist/MacWin.app` and play a game.
+2. Push and wait for CI, which tests, builds the app and checks the zip.
+3. Tag the commit and publish `dist/MacWin-<version>.zip` and `dist/SHA256SUMS` with the notes in `docs/releases`.
