@@ -8,9 +8,9 @@ Base app `250900` is installed in the Sikarugir `MacWin.app` wrapper, and the fi
 
 ## MECCHA CHAMELEON
 
-**Status (2026-12-03): runs on the M4 test Mac.** Open Windows Steam in the wrapper and sign in first, then `macwin launch run meccha-chameleon`.
+**Status (2026-12-03): runs on the M4 test Mac** with `macwin launch run meccha-chameleon`.
 
-App `4704690` is installed with the VC++ 2015-2022 x64 runtime. The profile launches `Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe` directly with `-d3d12`, because the top-level Unreal bootstrapper shows a VC++ prerequisite dialog. Because the game is started directly rather than through Steam, Windows Steam must already be running and signed in, or the game asks you to log in.
+App `4704690` is installed with the VC++ 2015-2022 x64 runtime. The profile launches `Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe` directly with `-d3d12`, because the top-level Unreal bootstrapper shows a VC++ prerequisite dialog. Because the game is started directly rather than through Steam, it needs Windows Steam running and signed in. `launch run` starts Steam if needed and waits until Steam's connection log reports `Logged On` before starting the game. Sign in yourself the first time; Steam remembers it.
 
 ### What was actually wrong
 
@@ -44,6 +44,5 @@ With Steam open, the first launches still died instantly with an empty log. The 
 - Clean-machine Isaac validation on other Macs.
 - Gatekeeper-aware runner diagnostics: detect when Wine Stable is installed but blocked by Gatekeeper and show approval steps instead of the "Apple could not verify" dialog.
 - Renderer diagnostics.
-- Make `launch run` start Windows Steam first when a profile launches the game executable directly.
 
 The working engineering roadmap lives at [WORKING_ROADMAP.md](WORKING_ROADMAP.md).

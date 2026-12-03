@@ -16,6 +16,7 @@ from .profiles import GameProfile
 from .runners import Runner
 from .runners import select_preferred_runner
 from .steam import SteamAppStatus, get_app_status
+from .steam_session import ensure_steam_signed_in
 
 
 @dataclass(frozen=True)
@@ -428,6 +429,12 @@ def build_launch_command(
     )
 
 
+def needs_running_steam(profile: GameProfile, command: LaunchCommand) -> bool:
+    """Games started directly, not through Steam's -applaunch, need Steam already signed in."""
+    steam_required = (profile.launch or {}).get("steam_required", True)
+    return bool(steam_required) and "-applaunch" not in command.argv
+
+
 def launch_profile(
     profile: GameProfile,
     prefix_id: str = DEFAULT_PREFIX_ID,
@@ -440,7 +447,20 @@ def launch_profile(
     dry_run = build_dry_run(profile, prefix_id, resolved, runners)
     app_id = primary_steam_app_id(profile)
 
-    if not dry_run.ready or dry_run.command is None:
+    blockers = list(dry_run.blockers)
+    command = dry_run.command
+    if dry_run.ready and command is not None and needs_running_steam(profile, command):
+        blocker = ensure_steam_signed_in(
+            dry_run.prefix.path,
+            command.argv[0],
+            dry_run.prefix.steam_exe,
+            command.env,
+            command.log_path.with_name("steam.log"),
+        )
+        if blocker is not None:
+            blockers.append(blocker)
+
+    if blockers or command is None:
         summary = LaunchSummary(
             profile_id=profile.id,
             prefix_id=prefix_id,
@@ -452,7 +472,7 @@ def launch_profile(
             started_at=utc_timestamp(),
             process_id=None,
             status="blocked",
-            blockers=dry_run.blockers,
+            blockers=blockers,
         )
         summary_path = write_launch_summary(summary, resolved)
         return LaunchResult(dry_run=dry_run, summary=summary, summary_path=summary_path)

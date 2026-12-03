@@ -35,7 +35,7 @@
       "Vulkan launch reached MoltenVK but failed with: Unable to launch with RHI 'Vulkan' since the project is not configured to support it.",
       "D3D12 through D3DMetal created a MoltenVK device, then the process exited without a new Unreal crash report.",
       "2026-12-03: the earlier failures used Wine's wined3d fallback because MacWin set WINEDLLPATH instead of WINEDLLPATH_PREPEND. With Sikarugir's launcher environment, D3DMetal loads and renders D3D12; gameplay is unverified.",
-      "2026-12-03: runs on an Apple M4 with Windows Steam open and signed in, after MacWin started passing the wrapper's WINEESYNC/WINEMSYNC settings."
+      "2026-12-03: runs on an Apple M4 after MacWin started passing the wrapper's WINEESYNC/WINEMSYNC settings."
     ]
   },
   "risk_notes": [
