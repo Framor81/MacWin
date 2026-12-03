@@ -54,4 +54,8 @@ MacWin finds your wrapper, checks the game is installed, builds the launch comma
 
 [Setup guide](docs/isaac-setup.md) · [Trial log](docs/trial-log.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.1.0a4.md)
 
-Not affiliated with Nicalis, Valve, Apple, or Sikarugir. MIT licensed; games and third-party tools keep their own terms. Don't share your wrapper, prefix, or game files.
+## Legal
+
+MacWin is a launcher. It does not include, download or share any game, ROM, crack or way around copy protection. Every game runs through the official Windows Steam client, signed in with your own Steam account, and you must own each game on that account. Don't share your wrapper, prefix or game files.
+
+MIT licensed; Wine, Sikarugir and the graphics layers keep their own licenses. Steam is a trademark of Valve Corporation. Not affiliated with or endorsed by Valve, Apple, Sikarugir or any game publisher.

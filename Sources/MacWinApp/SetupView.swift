@@ -1,0 +1,124 @@
+import MacWinKit
+import SwiftUI
+
+struct SetupView: View {
+    let model: AppModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Setup").font(.largeTitle.weight(.bold))
+                    Text("One-time setup, about 5 minutes. MacWin builds a Windows version of Steam that runs on your Mac.")
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(spacing: 0) {
+                    StepRow(number: 1, title: "Sikarugir", state: model.sikarugir) {
+                        if case .needed = model.sikarugir {
+                            if model.creatorInstalled {
+                                Button("Open Sikarugir Creator") { model.openCreator() }
+                            } else {
+                                Button("Get Sikarugir") { model.open(sikarugirReleases) }
+                            }
+                        }
+                    }
+                    Divider().padding(.leading, 56)
+                    StepRow(number: 2, title: "Windows Steam", state: model.steamInstalled) {
+                        if !model.steamReady {
+                            Button("Set Up") { model.setUp() }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(model.settingUp || { if case .ok = model.sikarugir { return false } else { return true } }())
+                        }
+                    }
+                    Divider().padding(.leading, 56)
+                    StepRow(number: 3, title: "Sign in to Steam", state: signInState) {
+                        if model.steamReady && model.steam != .signedIn {
+                            Button(model.steam == .closed ? "Open Steam" : "Show Steam") { model.openSteamWindow() }
+                        }
+                    }
+                    Divider().padding(.leading, 56)
+                    StepRow(number: 4, title: "Rosetta 2", state: model.rosetta) { EmptyView() }
+                }
+                .padding(.vertical, 6)
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+
+                if model.settingUp || !model.setupLines.isEmpty { SetupProgress(model: model) }
+
+                HStack {
+                    Text("Already made a wrapper with Windows Steam?").foregroundStyle(.secondary)
+                    Button("Use Existing Wrapper…") { model.useExistingWrapper() }.buttonStyle(.link)
+                }
+                .font(.callout)
+            }
+            .padding(32)
+            .frame(maxWidth: 720, alignment: .leading)
+        }
+    }
+
+    var signInState: CheckState {
+        switch model.steam {
+        case .signedIn: return .ok("Signed in. Your games are ready to play.")
+        case .waitingForSignIn: return .needed("Steam is open. Sign in with your own Steam account in its window.")
+        case .closed: return .ok("Steam is closed. It opens and signs in when you play.")
+        case .notSetUp: return .needed("After Windows Steam is set up, sign in with your own Steam account.")
+        }
+    }
+}
+
+struct StepRow<Action: View>: View {
+    let number: Int
+    let title: String
+    let state: CheckState
+    @ViewBuilder let action: () -> Action
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().fill(circleColor.opacity(0.15)).frame(width: 30, height: 30)
+                switch state {
+                case .ok: Image(systemName: "checkmark").font(.callout.weight(.bold)).foregroundStyle(.green)
+                case .needed: Text("\(number)").font(.callout.weight(.bold)).foregroundStyle(.orange)
+                case .checking: ProgressView().controlSize(.small)
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline)
+                Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            action()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    var circleColor: Color { if case .ok = state { return .green } else { return .orange } }
+    var detail: String {
+        switch state {
+        case let .ok(s), let .needed(s): return s
+        case .checking: return "Checking…"
+        }
+    }
+}
+
+struct SetupProgress: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if model.settingUp {
+                ProgressView(value: Double(max(model.setupStep - 1, 0)), total: 6) {
+                    Text(model.setupStep == 6 ? "Waiting for you to sign in to Steam…" : "Setting up Windows Steam…")
+                        .font(.callout.weight(.medium))
+                }
+            }
+            ForEach(Array(model.setupLines.enumerated()), id: \.offset) { _, line in
+                Text(line).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+    }
+}

@@ -1,0 +1,294 @@
+import AppKit
+import Foundation
+import MacWinKit
+import Observation
+
+enum CheckState: Equatable {
+    case ok(String)
+    case needed(String)
+    case checking
+}
+
+/// Windows Steam's sign-in state, read from the wrapper (never from your account).
+enum SteamState: Equatable {
+    case notSetUp, closed, waitingForSignIn, signedIn
+
+    var label: String {
+        switch self {
+        case .notSetUp: return "Steam not set up"
+        case .closed: return "Steam closed"
+        case .waitingForSignIn: return "Not signed in"
+        case .signedIn: return "Signed in to Steam"
+        }
+    }
+}
+
+enum Rating {
+    case works, tweaks, untested, unknown
+
+    init(_ profile: GameProfile?) {
+        switch profile?.status?["rating"]?.string {
+        case nil: self = profile == nil ? .untested : .unknown
+        case "works": self = .works
+        case "tweaks-required": self = .tweaks
+        default: self = .unknown
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .works: return "Works"
+        case .tweaks: return "Works with MacWin's settings"
+        case .untested: return "Untested"
+        case .unknown: return "Experimental"
+        }
+    }
+}
+
+/// One game in the library: a profiled game, or any other game installed in Windows Steam.
+struct LibraryItem: Identifiable, Equatable {
+    let profile: GameProfile
+    let tested: Bool
+    var installed: Bool
+    var cover: URL?
+    var hero: URL?
+    var logo: URL?
+    var id: String { profile.id }
+    var rating: Rating { tested ? Rating(profile) : .untested }
+
+    static func == (a: LibraryItem, b: LibraryItem) -> Bool {
+        a.id == b.id && a.installed == b.installed && a.cover == b.cover && a.hero == b.hero && a.logo == b.logo
+    }
+}
+
+/// Everything the window shows. Slow work runs off the main thread; results come back on it.
+@Observable final class AppModel {
+    let prefixID = defaultPrefixID
+    let setupName = "MacWin Steam"
+    let paths = AppPaths()
+
+    var sikarugir: CheckState = .checking
+    var creatorInstalled = false
+    var steamInstalled: CheckState = .checking
+    var steamReady = false
+    var loaded = false  // the first status check has finished
+    var steam: SteamState = .closed
+    var rosetta: CheckState = .checking
+    var library: [LibraryItem] = []
+    var selection: String?
+    var status: [String: String] = [:]  // game id → what it's doing
+    var busy: Set<String> = []
+
+    var settingUp = false
+    var setupStep = 0
+    var setupLines: [String] = []
+    var error: String?
+    var fixesGame: GameProfile?
+
+    private var refreshing = false
+    private var timer: Timer?
+
+    var selected: LibraryItem? { library.first { $0.id == selection } ?? library.first { $0.installed } ?? library.first }
+    var setupComplete: Bool { steamReady && sikarugir != .checking }
+
+    init() {
+        DispatchQueue.global().async {
+            let rosetta = rosettaInstalled()
+            DispatchQueue.main.async {
+                self.rosetta = rosetta == false
+                    ? .needed("Not installed yet. macOS offers to install it the first time Windows Steam starts.")
+                    : .ok("Installed")
+            }
+        }
+        refresh()
+        // Re-check on its own, so signing in or finishing Creator shows up without a click.
+        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
+    }
+
+    func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        DispatchQueue.global().async {
+            let creator = ["/Applications/Sikarugir Creator.app", NSHomeDirectory() + "/Applications/Sikarugir Creator.app"]
+                .contains { FileManager.default.fileExists(atPath: $0) }
+            let files = (try? findSikarugirFiles()) != nil
+            let prefix = try? prefixStatus(self.prefixID, self.paths)
+            let ready = prefix?.ready ?? false
+            var steam = SteamState.notSetUp
+            if let prefix, ready {
+                steam = !steamRunning(prefix.path) ? .closed : steamSignedIn(prefix.path) ? .signedIn : .waitingForSignIn
+            }
+            let library = ready ? self.loadLibrary(prefix!.path) : ((try? loadProfiles()) ?? []).map {
+                LibraryItem(profile: $0, tested: true, installed: false)
+            }
+            DispatchQueue.main.async {
+                self.creatorInstalled = creator
+                self.sikarugir = files || ready ? .ok("Template and Wine engine ready")
+                    : creator ? .needed("Open Sikarugir Creator once so it downloads its template and Wine engine.")
+                    : .needed("Install Sikarugir, the free Wine wrapper MacWin builds on.")
+                self.steamReady = ready
+                self.steamInstalled = ready ? .ok("Installed in \(prefix?.path.pathComponents.dropLast(3).last ?? "your wrapper")")
+                    : .needed("Not set up yet. Set Up builds it and opens Steam so you can sign in.")
+                self.steam = steam
+                if self.library != library { self.library = library }
+                self.loaded = true
+                self.refreshing = false
+            }
+        }
+    }
+
+    private func loadLibrary(_ prefix: URL) -> [LibraryItem] {
+        let profiles = (try? loadProfiles()) ?? []
+        let profiled = Set(profiles.map(\.primaryAppID))
+        func item(_ profile: GameProfile, tested: Bool) -> LibraryItem {
+            let id = profile.primaryAppID
+            return LibraryItem(profile: profile, tested: tested,
+                               installed: (try? appStatus(prefix: prefix, appID: id).installed) ?? false,
+                               cover: artwork(prefix: prefix, appID: id, .cover), hero: artwork(prefix: prefix, appID: id, .hero),
+                               logo: artwork(prefix: prefix, appID: id, .logo))
+        }
+        let others = installedGames(prefix: prefix).filter { !profiled.contains($0.appID) }
+            .map { item(untestedProfile(appID: $0.appID, name: $0.name), tested: false) }
+        return (profiles.map { item($0, tested: true) } + others)
+            .sorted { ($0.installed ? 0 : 1, $0.profile.name) < ($1.installed ? 0 : 1, $1.profile.name) }
+    }
+
+    // MARK: actions
+
+    func setUp() {
+        settingUp = true
+        setupStep = 0
+        setupLines = []
+        let name = setupName, prefixID = self.prefixID, paths = self.paths
+        work {
+            let finished = try runSetup(name: name, prefixID: prefixID, paths: paths) { event in
+                DispatchQueue.main.async {
+                    switch event {
+                    case let .step(n, title): self.setupStep = n; self.setupLines.append(title)
+                    case let .result(text): self.setupLines[self.setupLines.count - 1] += ": " + text
+                    case let .note(text): self.setupLines.append(text)
+                    }
+                }
+            }
+            DispatchQueue.main.async {
+                self.setupLines.append(finished.replacingOccurrences(of: "run `macwin launch run <game>`", with: "open the Library and click Play"))
+            }
+        } done: { _ in self.settingUp = false }
+    }
+
+    /// Make sure Windows Steam is open and signed in, then start the game.
+    func play(_ game: GameProfile) {
+        busy.insert(game.id)
+        status[game.id] = steam == .signedIn ? "Starting…" : "Opening Steam. Sign in there to continue…"
+        let prefixID = self.prefixID, paths = self.paths
+        work {
+            try signIn(prefixID: prefixID, paths: paths, timeout: 600)
+            DispatchQueue.main.async { self.status[game.id] = "Starting…" }
+            let result = try launchProfile(game, prefixID: prefixID, paths: paths, say: { _ in })
+            if let blocker = result.summary.blockers.first { throw MacWinError(blocker) }
+        } done: { ok in
+            self.busy.remove(game.id)
+            self.status[game.id] = ok ? "Launched. The game opens in its own window." : nil
+        }
+    }
+
+    func install(_ game: GameProfile) {
+        busy.insert(game.id)
+        status[game.id] = "Opening Steam…"
+        let prefixID = self.prefixID, paths = self.paths
+        work {
+            try openSteam(prefixID: prefixID, paths: paths, url: "steam://install/\(game.primaryAppID)")
+        } done: { ok in
+            self.busy.remove(game.id)
+            self.status[game.id] = ok ? "Confirm the install in Steam. Play appears here when it's done." : nil
+        }
+    }
+
+    func openSteamWindow() {
+        let prefixID = self.prefixID, paths = self.paths
+        work { try openSteam(prefixID: prefixID, paths: paths, url: nil) } done: { _ in }
+    }
+
+    func stopEverything() {
+        let prefixID = self.prefixID, paths = self.paths
+        work { _ = try stopPrefix(prefixID, paths: paths) } done: { _ in self.status = [:] }
+    }
+
+    func useExistingWrapper() {
+        let panel = NSOpenPanel()
+        panel.message = "Choose a Sikarugir wrapper that has Windows Steam installed."
+        panel.directoryURL = wrappersDir
+        panel.allowedContentTypes = [.applicationBundle]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard findWindowsSteam(sikarugirPrefixPath(url)) != nil else {
+            error = "\(url.lastPathComponent) doesn't have Windows Steam installed. Use Set Up instead."
+            return
+        }
+        do { try attachSikarugirWrapper(prefixID, wrapper: url, paths) } catch { self.error = "\(error)" }
+        refresh()
+    }
+
+    func openCreator() {
+        let url = ["/Applications/Sikarugir Creator.app", NSHomeDirectory() + "/Applications/Sikarugir Creator.app"]
+            .map(URL.init(fileURLWithPath:)).first { FileManager.default.fileExists(atPath: $0.path) }
+        if let url { NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
+    }
+
+    func showGameFolder(_ game: GameProfile) {
+        guard let prefix = try? prefixStatus(prefixID, paths).path,
+              let dir = try? appStatus(prefix: prefix, appID: game.primaryAppID).installDir else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([dir])
+    }
+
+    func open(_ link: String) { NSWorkspace.shared.open(URL(string: link)!) }
+
+    func showLogs() {
+        try? FileManager.default.createDirectory(at: paths.logs, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(paths.logs)
+    }
+
+    /// Run `body` off the main thread; show its error, then call `done` on the main thread.
+    private func work(_ body: @escaping () throws -> Void, done: @escaping (Bool) -> Void) {
+        DispatchQueue.global().async {
+            var failure: String?
+            do { try body() } catch { failure = "\(error)" }
+            DispatchQueue.main.async {
+                if let failure { self.error = failure }
+                done(failure == nil)
+                self.refresh()
+            }
+        }
+    }
+}
+
+func wrapper(prefixID: String, paths: AppPaths) throws -> (prefix: URL, steamExe: URL, app: URL) {
+    let prefix = try prefixStatus(prefixID, paths)
+    guard let steamExe = prefix.steamExe, let app = try readPrefixRecord(prefixPath(prefixID, paths))?.wrapperPath else {
+        throw MacWinError("Windows Steam isn't set up yet. Open Setup and click Set Up.")
+    }
+    return (prefix.path, steamExe, app)
+}
+
+func steamEnv(_ app: URL, prefix: URL) -> Env {
+    var env = wineEnv(app)
+    env["WINEPREFIX"] = prefix.path
+    return env
+}
+
+/// Start the wrapper's Windows Steam, or hand a steam:// link to the running one.
+func openSteam(prefixID: String, paths: AppPaths, url: String?) throws {
+    let w = try wrapper(prefixID: prefixID, paths: paths)
+    let argv = [wineBinary(w.app).path, w.steamExe.path] + (url.map { [$0] } ?? [])
+    _ = try spawnDetached(argv, env: steamEnv(w.app, prefix: w.prefix).dictionary, cwd: w.prefix, log: paths.logs / "steam-open.log")
+}
+
+/// Open Windows Steam if needed and wait until it's signed in.
+func signIn(prefixID: String, paths: AppPaths, timeout: TimeInterval) throws {
+    let w = try wrapper(prefixID: prefixID, paths: paths)
+    if steamSignedIn(w.prefix) { return }
+    if let blocker = ensureSteamSignedIn(prefix: w.prefix, wine: wineBinary(w.app).path, steamExe: w.steamExe,
+                                         launchEnv: steamEnv(w.app, prefix: w.prefix), log: paths.logs / "steam-open.log",
+                                         timeout: timeout, say: { _ in }) {
+        throw MacWinError(blocker.replacingOccurrences(of: "then launch again", with: "then click Play again"))
+    }
+}

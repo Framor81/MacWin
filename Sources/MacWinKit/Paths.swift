@@ -26,6 +26,10 @@ public func profileDir() -> URL {
     }
     var candidates: [URL] = []
     if let resources = Bundle.main.resourceURL { candidates.append(resources / "profiles") }
+    // The CLI lives in MacWin.app/Contents/Helpers and may be reached through a symlink.
+    if let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() {
+        candidates.append(executable.deletingLastPathComponent().deletingLastPathComponent() / "Resources/profiles")
+    }
     let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     candidates += [repo / "profiles", repo / "src/macwin/data/profiles"]
     return candidates.first { dir in

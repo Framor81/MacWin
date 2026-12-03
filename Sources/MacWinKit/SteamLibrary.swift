@@ -143,3 +143,30 @@ public func formatSteamApps(prefixID: String, prefix: URL, profiles: [GameProfil
     }
     return lines.joined(separator: "\n")
 }
+
+/// Every game installed in the prefix's Windows Steam, minus Steam's own runtime packages.
+public func installedGames(prefix: URL) -> [SteamAppManifest] {
+    let tools: Set<Int> = [228980]  // Steamworks Common Redistributables
+    return steamappsPaths(prefix).flatMap { dir in
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+            .filter { $0.hasPrefix("appmanifest_") && $0.hasSuffix(".acf") }.sorted()
+            .compactMap { try? loadAppManifest(dir / $0) }
+    }.filter { !tools.contains($0.appID) }
+}
+
+public enum Artwork: String {
+    case cover = "library_600x900.jpg|library_capsule.jpg"
+    case hero = "library_hero.jpg"
+    case logo = "logo.png"
+}
+
+/// Artwork Windows Steam already cached for a game. Local files only; nothing is downloaded.
+public func artwork(prefix: URL, appID: Int, _ kind: Artwork) -> URL? {
+    let dir = prefix / "drive_c/Program Files (x86)/Steam/appcache/librarycache/\(appID)"
+    let names = kind.rawValue.split(separator: "|").map(String.init)
+    guard let files = FileManager.default.enumerator(atPath: dir.path)?.allObjects as? [String] else { return nil }
+    for name in names {
+        if let match = files.first(where: { ($0 as NSString).lastPathComponent == name }) { return dir / match }
+    }
+    return nil
+}

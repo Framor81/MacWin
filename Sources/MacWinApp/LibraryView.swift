@@ -1,0 +1,220 @@
+import AppKit
+import MacWinKit
+import SwiftUI
+
+/// Artwork comes from Windows Steam's own cache in the wrapper, so nothing is downloaded.
+private let imageCache = NSCache<NSURL, NSImage>()
+
+func localImage(_ url: URL?) -> NSImage? {
+    guard let url else { return nil }
+    if let cached = imageCache.object(forKey: url as NSURL) { return cached }
+    guard let image = NSImage(contentsOf: url) else { return nil }
+    imageCache.setObject(image, forKey: url as NSURL)
+    return image
+}
+
+struct LibraryView: View {
+    let model: AppModel
+    let goToSetup: () -> Void
+
+    var body: some View {
+        if !model.steamReady {
+            ContentUnavailableView {
+                Label("Set up Windows Steam first", systemImage: "gamecontroller")
+            } description: {
+                Text("MacWin builds a Windows Steam for your Mac. You sign in with your own account and play the games you own.")
+            } actions: {
+                Button("Go to Setup", action: goToSetup).buttonStyle(.borderedProminent)
+            }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    if let game = model.selected { Hero(model: model, item: game) }
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Your games").font(.title3.weight(.semibold))
+                            Text("\(model.library.filter(\.installed).count) installed").foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Get More in Steam") { model.openSteamWindow() }.buttonStyle(.link)
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
+                            ForEach(model.library) { item in
+                                CoverCard(item: item, selected: item.id == model.selected?.id)
+                                    .onTapGesture { model.selection = item.id }
+                                    .onTapGesture(count: 2) { if item.installed { model.play(item.profile) } }
+                                    .contextMenu { GameMenu(model: model, item: item) }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 28)
+                }
+                .padding(.bottom, 28)
+            }
+            .ignoresSafeArea(edges: .top)
+            .background(.background)
+        }
+    }
+}
+
+/// The selected game, large: banner art, logo, rating and the Play button.
+struct Hero: View {
+    let model: AppModel
+    let item: LibraryItem
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            GeometryReader { geo in
+                Group {
+                    if let image = localImage(item.hero) {
+                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        LinearGradient(colors: [accent.opacity(0.7), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height).clipped()
+            }
+            LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
+
+            VStack(alignment: .leading, spacing: 14) {
+                if let logo = localImage(item.logo) {
+                    Image(nsImage: logo).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: 340, maxHeight: 96, alignment: .leading)
+                        .shadow(radius: 8)
+                } else {
+                    Text(item.profile.name).font(.system(size: 34, weight: .bold)).foregroundStyle(.white).shadow(radius: 6)
+                }
+                HStack(spacing: 12) {
+                    if item.installed {
+                        Button { model.play(item.profile) } label: {
+                            Label("Play", systemImage: "play.fill").font(.title3.weight(.semibold)).padding(.horizontal, 22).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.borderedProminent).tint(.green).controlSize(.large)
+                        .disabled(model.busy.contains(item.id))
+                    } else {
+                        Button { model.install(item.profile) } label: {
+                            Label("Install in Steam", systemImage: "arrow.down.circle.fill").padding(.horizontal, 10).padding(.vertical, 4)
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.busy.contains(item.id))
+                    }
+                    Menu { GameMenu(model: model, item: item) } label: { Image(systemName: "ellipsis") }
+                        .menuStyle(.button).menuIndicator(.hidden).controlSize(.large).fixedSize()
+                    if model.busy.contains(item.id) { ProgressView().controlSize(.small).tint(.white) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Pill(text: item.rating.label, color: item.rating.color, onDark: true)
+                        if let status = model.status[item.id] {
+                            Text(status).font(.callout).foregroundStyle(.white.opacity(0.85))
+                        } else if !item.tested {
+                            Text("No MacWin profile yet. Steam starts it with default settings.").font(.callout).foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
+                }
+            }
+            .padding(28)
+        }
+        .frame(height: 320)
+        .clipped()
+    }
+}
+
+struct CoverCard: View {
+    let item: LibraryItem
+    let selected: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                Group {
+                    if let image = localImage(item.cover) {
+                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        ZStack {
+                            LinearGradient(colors: [accent.opacity(0.55), Color(white: 0.12)], startPoint: .top, endPoint: .bottom)
+                            Text(item.profile.name).font(.headline).multilineTextAlignment(.center).foregroundStyle(.white).padding(12)
+                        }
+                    }
+                }
+                .aspectRatio(2 / 3, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .saturation(item.installed ? 1 : 0)
+                .opacity(item.installed ? 1 : 0.55)
+                if !item.installed { Pill(text: "Not installed", color: .black, onDark: true).padding(8) }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? accent : .clear, lineWidth: 3))
+            .shadow(color: .black.opacity(hovering ? 0.35 : 0.18), radius: hovering ? 12 : 5, y: hovering ? 6 : 3)
+            .scaleEffect(hovering ? 1.03 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.8), value: hovering)
+
+            Text(item.profile.name).font(.callout.weight(.medium)).lineLimit(1)
+            Pill(text: item.tested ? item.rating.label : "Untested", color: item.rating.color)
+        }
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+    }
+}
+
+struct GameMenu: View {
+    let model: AppModel
+    let item: LibraryItem
+
+    var body: some View {
+        if item.installed {
+            Button("Play") { model.play(item.profile) }
+            Button("Show Game Folder") { model.showGameFolder(item.profile) }
+        } else {
+            Button("Install in Steam") { model.install(item.profile) }
+        }
+        if !item.profile.fixes.isEmpty { Button("Fixes…") { model.fixesGame = item.profile } }
+        Divider()
+        Button("Stop Everything") { model.stopEverything() }
+    }
+}
+
+struct FixesSheet: View {
+    struct Item: Identifiable {
+        let profile: GameProfile
+        var id: String { profile.id }
+    }
+
+    let profile: GameProfile
+    let prefixID: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var fixes: [FixAction] = []
+    @State private var message = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Fixes for \(profile.name)").font(.title3.weight(.semibold))
+            Text("Changes MacWin can make to the game's files. Each is backed up and can be undone.")
+                .font(.callout).foregroundStyle(.secondary)
+            ForEach(fixes, id: \.id) { fix in
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fix.title).fontWeight(.medium)
+                        if fix.experimental { Pill(text: "Experimental", color: .orange) }
+                        Text(fix.reason.isEmpty ? fix.description : fix.reason).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if fix.applied {
+                        Button("Undo") { act { try undoFixes(profile, prefixID: prefixID, id: fix.id) } }
+                    } else {
+                        Button("Apply") { act { try applyFixes(profile, prefixID: prefixID, id: fix.id) } }.disabled(!fix.available)
+                    }
+                }
+                .padding(12)
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+            }
+            if !message.isEmpty { Text(message).font(.caption.monospaced()) }
+            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+        }
+        .padding(22)
+        .frame(width: 500)
+        .onAppear(perform: reload)
+    }
+
+    func reload() { fixes = (try? planFixes(profile, prefixID: prefixID)) ?? [] }
+
+    func act(_ body: () throws -> String) {
+        do { message = try body() } catch { message = "\(error)" }
+        reload()
+    }
+}

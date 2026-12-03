@@ -10,6 +10,7 @@ let package = Package(
     targets: [
         .target(name: "MacWinKit"),
         .executableTarget(name: "macwin", dependencies: ["MacWinKit"]),
+        .executableTarget(name: "MacWinApp", dependencies: ["MacWinKit"]),
         .testTarget(name: "MacWinKitTests", dependencies: ["MacWinKit"], path: "tests/MacWinKitTests"),
     ]
 )

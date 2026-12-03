@@ -130,6 +130,30 @@ import Testing
     }
 }
 
+@Suite struct LibraryTests {
+    @Test func installedGamesSkipSteamRuntime() {
+        let temp = TempDir()
+        temp.write("drive_c/Program Files (x86)/Steam/steamapps/appmanifest_250900.acf", acf(250900, "Isaac", name: "Isaac"))
+        temp.write("drive_c/Program Files (x86)/Steam/steamapps/appmanifest_228980.acf", acf(228980, "Redist", name: "Redist"))
+        #expect(installedGames(prefix: temp.url).map(\.appID) == [250900])
+    }
+
+    @Test func artworkIsFoundInSteamsLocalCache() {
+        let temp = TempDir()
+        let cache = "drive_c/Program Files (x86)/Steam/appcache/librarycache"
+        let cover = temp.write("\(cache)/4704690/ac3c/library_capsule.jpg")
+        let hero = temp.write("\(cache)/250900/library_hero.jpg")
+        #expect(artwork(prefix: temp.url, appID: 4704690, .cover)?.path == cover.path)
+        #expect(artwork(prefix: temp.url, appID: 250900, .hero)?.path == hero.path)
+        #expect(artwork(prefix: temp.url, appID: 250900, .logo) == nil)
+    }
+
+    @Test func untestedGamesLaunchThroughSteam() throws {
+        let game = untestedProfile(appID: 620, name: "")
+        #expect(game.name == "App 620" && game.primaryAppID == 620 && game.defaultExecutable == nil && game.steamRequired)
+    }
+}
+
 @Suite struct DiagnoseTests {
     let d3dmetal = #"""
     0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\d3d12.dll" at 00006FFFFB660000: builtin

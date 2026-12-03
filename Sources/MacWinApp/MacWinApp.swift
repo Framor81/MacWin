@@ -1,0 +1,136 @@
+import MacWinKit
+import SwiftUI
+
+let sikarugirReleases = "https://github.com/Sikarugir-App/Sikarugir/releases"
+let repoURL = "https://github.com/Framor81/MacWin"
+let reportURL = repoURL + "/issues/new?template=compatibility.yml"
+let accent = Color(red: 0.42, green: 0.45, blue: 1.0)
+
+enum Page: String, CaseIterable, Identifiable {
+    case library = "Library", setup = "Setup", about = "About"
+    var id: String { rawValue }
+    var icon: String { ["Library": "square.grid.2x2.fill", "Setup": "checklist", "About": "info.circle"][rawValue]! }
+}
+
+@main
+struct MacWinApp: App {
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        Window("MacWin", id: "main") {
+            RootView(model: model).frame(minWidth: 860, minHeight: 580).tint(accent)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+            CommandMenu("Steam") {
+                Button("Open Windows Steam") { model.openSteamWindow() }.disabled(!model.steamReady)
+                Button("Stop Everything") { model.stopEverything() }.keyboardShortcut(".", modifiers: .command)
+                Divider()
+                Button("Use Existing Wrapper…") { model.useExistingWrapper() }
+            }
+            CommandGroup(replacing: .help) {
+                Button("Show Logs in Finder") { model.showLogs() }
+                Button("Report a Result…") { model.open(reportURL) }
+                Button("MacWin on GitHub") { model.open(repoURL) }
+            }
+        }
+    }
+}
+
+struct RootView: View {
+    @Bindable var model: AppModel
+    @State private var page: Page? = .library
+
+    var body: some View {
+        NavigationSplitView {
+            List(Page.allCases, selection: $page) { page in
+                Label(page.rawValue, systemImage: page.icon)
+                    .badge(page == .setup && !model.steamReady ? Text("!") : nil)
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 240)
+            .safeAreaInset(edge: .bottom) { SteamStatusCard(model: model).padding(12) }
+        } detail: {
+            switch page ?? .library {
+            case .library: LibraryView(model: model, goToSetup: { page = .setup })
+            case .setup: SetupView(model: model)
+            case .about: AboutView()
+            }
+        }
+        .onChange(of: model.loaded) { if !model.steamReady { page = .setup } }
+        .alert("Something went wrong", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button("OK") { model.error = nil }
+            Button("Show Logs") { model.showLogs(); model.error = nil }
+        } message: {
+            Text(model.error ?? "")
+        }
+        .sheet(item: Binding(get: { model.fixesGame.map(FixesSheet.Item.init) }, set: { model.fixesGame = $0?.profile })) { item in
+            FixesSheet(profile: item.profile, prefixID: model.prefixID)
+        }
+    }
+}
+
+/// Bottom of the sidebar: is Windows Steam open and signed in?
+struct SteamStatusCard: View {
+    let model: AppModel
+
+    var color: Color {
+        switch model.steam {
+        case .signedIn: return .green
+        case .waitingForSignIn: return .orange
+        case .closed: return .secondary
+        case .notSetUp: return .red
+        }
+    }
+
+    var detail: String {
+        switch model.steam {
+        case .signedIn: return "Ready to play"
+        case .waitingForSignIn: return "Sign in in the Steam window"
+        case .closed: return "Opens and signs in when you play"
+        case .notSetUp: return "Finish Setup first"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle().fill(color).frame(width: 8, height: 8)
+                    .shadow(color: color.opacity(0.8), radius: model.steam == .signedIn ? 4 : 0)
+                Text(model.steam.label).font(.callout.weight(.semibold))
+            }
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+            if model.steam == .closed || model.steam == .waitingForSignIn {
+                Button(model.steam == .closed ? "Open Steam" : "Show Steam") { model.openSteamWindow() }
+                    .controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// A rounded label like "Works" or "Untested".
+struct Pill: View {
+    let text: String
+    var color: Color = .secondary
+    var onDark = false  // over artwork: solid fill, white text
+
+    var body: some View {
+        Text(text).font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3)
+            .foregroundStyle(onDark ? .white : color)
+            .background(onDark ? color.opacity(0.75) : color.opacity(0.15), in: Capsule())
+    }
+}
+
+extension Rating {
+    var color: Color {
+        switch self {
+        case .works: return .green
+        case .tweaks: return .teal
+        case .untested: return .orange
+        case .unknown: return .yellow
+        }
+    }
+}

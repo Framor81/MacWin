@@ -131,3 +131,10 @@ func validateFix(_ fix: JSONValue, _ path: String) throws {
         }
     }
 }
+
+/// A profile for a game MacWin has no profile for: Steam starts it with its own defaults.
+public func untestedProfile(appID: Int, name: String) -> GameProfile {
+    GameProfile(id: "steam-\(appID)", name: name.isEmpty ? "App \(appID)" : name, steamAppIDs: [("game", appID)],
+                nativeMacOS: false, listedWindowsRequirement: "", preferredBackend: "sikarugir", graphics: [], riskNotes: [],
+                status: nil, launch: nil, fixes: [])
+}
