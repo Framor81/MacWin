@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -209,6 +210,9 @@ class CommandsTest(unittest.TestCase):
             steam_exe.write_text("", encoding="utf-8")
             binary.write_text("", encoding="utf-8")
             (steamapps / "appmanifest_4704690.acf").write_text(MECCHA_ACF, encoding="utf-8")
+            (wrapper / "Contents/Info.plist").write_bytes(
+                plistlib.dumps({"WINEESYNC": 1, "WINEMSYNC": 1, "DXVK": 0})
+            )
             attach_sikarugir_wrapper(paths=paths, wrapper_path=wrapper)
 
             result = build_dry_run(
@@ -241,6 +245,9 @@ class CommandsTest(unittest.TestCase):
         )
         self.assertNotIn("WINEDLLPATH", result.command.env)
         self.assertNotIn("WINEDLLOVERRIDES", result.command.env)
+        self.assertEqual(result.command.env["WINEMSYNC"], "1")
+        self.assertEqual(result.command.env["WINEESYNC"], "1")
+        self.assertNotIn("DXVK", result.command.env)
         self.assertIn(str(renderer_external), result.command.env["DYLD_FALLBACK_LIBRARY_PATH"])
         self.assertEqual(result.command.cwd, binary.parent)
 

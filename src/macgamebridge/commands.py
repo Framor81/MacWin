@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shlex
 import os
+import plistlib
 import signal
 import subprocess
 import time
@@ -142,6 +143,20 @@ def renderer_env(wrapper_path: Path | None, renderer: str | None) -> dict[str, s
             }
         )
     return env
+
+
+def wrapper_sync_env(wrapper_path: Path) -> dict[str, str]:
+    """Copy the wrapper's esync/msync settings, as Sikarugir's launcher does.
+
+    Wine refuses to share one prefix between processes started with and
+    without msync, so a game launched without it dies while Steam is open.
+    """
+    try:
+        with (wrapper_path / "Contents/Info.plist").open("rb") as handle:
+            settings = plistlib.load(handle)
+    except (OSError, plistlib.InvalidFileException):
+        return {}
+    return {key: "1" for key in ("WINEESYNC", "WINEMSYNC") if settings.get(key) in (1, True, "1")}
 
 
 def renderer_dyld_path(wrapper_path: Path, renderer: str | None, fallback: Path) -> str:
@@ -378,6 +393,7 @@ def build_launch_command(
             "WINEPREFIX": str(prefix.path),
             "DYLD_FALLBACK_LIBRARY_PATH": renderer_dyld_path(record.wrapper_path, renderer, frameworks),
         }
+        env.update(wrapper_sync_env(record.wrapper_path))
         env.update(renderer_env(record.wrapper_path, renderer))
         if executable is not None:
             env.update({"SteamAppId": str(app_id), "SteamGameId": str(app_id)})
