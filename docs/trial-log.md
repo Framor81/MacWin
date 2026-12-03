@@ -6,6 +6,14 @@ Raw notes from the maintainer's test machine (Apple M4, Sikarugir wrapper, Roset
 
 One finding: Steam allows one signed-in client per account. Signing in to a second wrapper's Steam logs the first one out, and MacWin's sidebar then shows **Not signed in** for it.
 
+## Phasmophobia
+
+**Status (2026-12-03): plays on the M4 test Mac**, with ghost voice recognition working.
+
+Launched through Steam (`-applaunch`), it failed with "Failed to initialize graphics": Steam's environment has no D3DMetal, and Wine's own Direct3D 11 could not create a device. The profile starts `Phasmophobia.exe` with D3DMetal instead, and Unity then reports `Direct3D 11.0`, `AMD Compatibility Mode`.
+
+Voice recognition no longer depends on Windows' speech service. The game ships its own offline recognizer, `libRecognissimo.dll` with Vosk models in `StreamingAssets/LanguageModels`, so it runs under Wine like any other DLL. Set **Options → Other → Voice Recognition** to **Vosk**, not Windows. It needs only microphone access, which MacWin.app requests.
+
 ## PEAK and Raft
 
 **Status (2026-12-03): both play well on the M4 test Mac**, voice chat included. A little occasional stutter, not bad; frame rate not measured.

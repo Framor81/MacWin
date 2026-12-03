@@ -20,6 +20,7 @@ MacWin is a small Mac app that sets up the real Windows Steam client on your Mac
 | MECCHA CHAMELEON | ✅ Runs through D3DMetal (tested on an M4 Mac) |
 | PEAK | ✅ Plays, voice chat included (tested on an M4 Mac) |
 | Raft | ✅ Plays, voice chat included (tested on an M4 Mac) |
+| Phasmophobia | ✅ Plays, ghost voice recognition included (tested on an M4 Mac) |
 
 Any other game in your Windows Steam library shows up too, marked **Untested**. Tried one? [Report your result](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
 

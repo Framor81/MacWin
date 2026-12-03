@@ -1,0 +1,29 @@
+{
+  "id": "phasmophobia",
+  "name": "Phasmophobia",
+  "steam_app_ids": {
+    "game": 739630
+  },
+  "platform_status": {
+    "native_macos": false,
+    "listed_windows_requirement": "Windows 10 64-bit"
+  },
+  "compatibility": {
+    "preferred_backend": "sikarugir",
+    "graphics": ["d3dmetal"]
+  },
+  "status": {
+    "rating": "works",
+    "tested_on": "2026-12-03",
+    "hardware": "Apple M4"
+  },
+  "risk_notes": [
+    "Ghost voice recognition runs in the game's own offline recognizer (Recognissimo, Vosk models), so it needs only microphone access.",
+    "Co-op and voice chat run through Steam."
+  ],
+  "launch": {
+    "steam_required": true,
+    "default_executable": "Phasmophobia.exe",
+    "renderer": "d3dmetal"
+  }
+}
