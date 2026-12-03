@@ -8,9 +8,9 @@ Base app `250900` is installed in the Sikarugir `MacWin.app` wrapper, and the fi
 
 ## MECCHA CHAMELEON
 
-**Status (2026-12-03): graphics now load; gameplay untested.**
+**Status (2026-12-03): runs on the M4 test Mac.** Open Windows Steam in the wrapper and sign in first, then `macwin launch run meccha-chameleon`.
 
-App `4704690` is installed with the VC++ 2015-2022 x64 runtime. The profile launches `Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe` directly with `-d3d12`, because the top-level Unreal bootstrapper shows a VC++ prerequisite dialog. The game then starts the Windows Steam client itself, which may ask you to sign in.
+App `4704690` is installed with the VC++ 2015-2022 x64 runtime. The profile launches `Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe` directly with `-d3d12`, because the top-level Unreal bootstrapper shows a VC++ prerequisite dialog. Because the game is started directly rather than through Steam, Windows Steam must already be running and signed in, or the game asks you to log in.
 
 ### What was actually wrong
 
@@ -29,9 +29,13 @@ macwin diagnose meccha-chameleon
 
 Earlier hand-copied D3DMetal DLLs in the game folder were moved to `Chameleon/Binaries/Win64/.macwin-stray-d3dmetal-backup/`; the result above does not depend on them.
 
+### Second problem: sync settings
+
+With Steam open, the first launches still died instantly with an empty log. The wrapper's `Info.plist` turns on `WINEESYNC` and `WINEMSYNC`, and Sikarugir's launcher starts every process with them. MacWin did not, and Wine will not share one prefix between processes with mismatched msync. MacWin now copies both settings from the wrapper, and the game runs.
+
 ### Still unknown
 
-- Whether the game reaches its menu and is playable (needs a Steam sign-in and a person watching).
+- Longer play sessions, online play, and other Macs.
 - Whether the DXMT and DXVK renderers load correctly the same way. Only D3DMetal was verified.
 - The Vulkan path stays rejected by the game itself: `Unable to launch with RHI 'Vulkan' since the project is not configured to support it.`
 
@@ -40,6 +44,6 @@ Earlier hand-copied D3DMetal DLLs in the game folder were moved to `Chameleon/Bi
 - Clean-machine Isaac validation on other Macs.
 - Gatekeeper-aware runner diagnostics: detect when Wine Stable is installed but blocked by Gatekeeper and show approval steps instead of the "Apple could not verify" dialog.
 - Renderer diagnostics.
-- Play-test MECCHA past its menu now that D3DMetal loads.
+- Make `launch run` start Windows Steam first when a profile launches the game executable directly.
 
 The working engineering roadmap lives at [WORKING_ROADMAP.md](WORKING_ROADMAP.md).

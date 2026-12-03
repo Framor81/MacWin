@@ -59,7 +59,7 @@ Each profile should eventually include a runnability rating:
 
 ### MECCHA CHAMELEON
 
-- Status: `experimental` (D3DMetal loads; gameplay unverified)
+- Status: `tweaks-required` (runs through D3DMetal with Windows Steam open)
 - Date: 2026-12-03
 - Runner: Sikarugir
 - Wrapper: `MacWin.app`

@@ -1,6 +1,6 @@
 {
   "id": "meccha-chameleon",
-  "name": "MECCHA CHAMELEON (experimental)",
+  "name": "MECCHA CHAMELEON",
   "steam_app_ids": {
     "game": 4704690
   },
@@ -23,7 +23,7 @@
     }
   ],
   "runtime_status": {
-    "rating": "experimental",
+    "rating": "tweaks-required",
     "tested_on": "2026-12-03",
     "runner": "sikarugir",
     "wrapper": "MacWin.app",
@@ -34,7 +34,8 @@
       "DXMT and D3DMetal D3D11 attempts still logged Wine's built-in D3D11 feature-level failure.",
       "Vulkan launch reached MoltenVK but failed with: Unable to launch with RHI 'Vulkan' since the project is not configured to support it.",
       "D3D12 through D3DMetal created a MoltenVK device, then the process exited without a new Unreal crash report.",
-      "2026-12-03: the earlier failures used Wine's wined3d fallback because MacWin set WINEDLLPATH instead of WINEDLLPATH_PREPEND. With Sikarugir's launcher environment, D3DMetal loads and renders D3D12; gameplay is unverified."
+      "2026-12-03: the earlier failures used Wine's wined3d fallback because MacWin set WINEDLLPATH instead of WINEDLLPATH_PREPEND. With Sikarugir's launcher environment, D3DMetal loads and renders D3D12; gameplay is unverified.",
+      "2026-12-03: runs on an Apple M4 with Windows Steam open and signed in, after MacWin started passing the wrapper's WINEESYNC/WINEMSYNC settings."
     ]
   },
   "risk_notes": [

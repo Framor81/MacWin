@@ -92,7 +92,7 @@ Current local status as of 2026-07-22:
 19. MacWin can apply `meccha-app-local-dxmt-renderer`, but this is now a historical experiment rather than the active MECCHA path.
 20. MECCHA's Vulkan path was tested and rejected by the game with `Unable to launch with RHI 'Vulkan' since the project is not configured to support it.`
 21. MECCHA's current reproducible free trial is `-d3d12` through D3DMetal, but it was marked graphics-blocked after the process exited without a fresh Unreal crash report.
-22. 2026-12-03: those runs never used D3DMetal. MacWin now sets `WINEDLLPATH_PREPEND` and the `CX_D3DMETALPATH` variables like Sikarugir's launcher, and `macwin diagnose` confirms D3DMetal renders. Gameplay is the next check.
+22. 2026-12-03: those runs never used D3DMetal. MacWin now sets `WINEDLLPATH_PREPEND` and the `CX_D3DMETALPATH` variables like Sikarugir's launcher, and `macwin diagnose` confirms D3DMetal renders. With the wrapper's esync/msync settings passed through, MECCHA runs on the M4 test Mac.
 
 ### CP01: Scaffold Health
 
