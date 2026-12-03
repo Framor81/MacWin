@@ -1,39 +1,96 @@
 # Profile Schema
 
-Profiles live in `src/macgamebridge/data/profiles/*.json` and ship inside the Python package. Set `MACGAMEBRIDGE_PROFILE_DIR` to use a local profile directory instead.
+A profile is one JSON file describing how to run one game. Adding a game means adding a profile; no Python is needed. Profiles live in `src/macgamebridge/data/profiles/` and ship inside the package. Set `MACGAMEBRIDGE_PROFILE_DIR` to load them from another folder while you experiment.
 
-## Required Fields
+Full example: [meccha-chameleon.json](../src/macgamebridge/data/profiles/meccha-chameleon.json).
+
+## Required
 
 ```json
 {
-  "id": "repentance",
-  "name": "The Binding of Isaac: Repentance",
-  "steam_app_ids": {
-    "base_game": 250900,
-    "dlc": 1426300
-  },
-  "platform_status": {
-    "native_macos": false,
-    "listed_windows_requirement": "Windows 10"
-  },
-  "compatibility": {
-    "preferred_backend": "wine",
-    "graphics": ["dxvk", "d3dmetal"]
-  }
+  "id": "my-game",
+  "name": "My Game",
+  "steam_app_ids": { "game": 123456 },
+  "platform_status": { "native_macos": false, "listed_windows_requirement": "Windows 10" },
+  "compatibility": { "preferred_backend": "sikarugir", "graphics": ["d3dmetal"] }
 }
 ```
 
-## Optional Fields
+- `id`: lowercase with hyphens. This is what users type: `macwin launch run my-game`.
+- `steam_app_ids`: use `game` (or `base_game` plus DLC ids). The first of `base_game` or `game` is the one launched.
 
-- `risk_notes`: user-facing warnings about Steam, anti-cheat, DLC, multiplayer, launchers, or known runtime issues.
-- `launch.steam_required`: whether the game should launch through Steam.
-- `launch.default_executable`: known executable path relative to the Steam install, if discovered. MacWin launches this directly and sets the Steam app id environment, which can bypass prerequisite bootstrappers that block under Wine.
-- `launch.renderer`: Sikarugir renderer to expose for this launch, such as `dxmt`, `dxvk`, or `d3dmetal`.
-- `launch.arguments`: executable arguments, such as `["-d3d11"]` for Unreal games that need a specific Direct3D path.
+## `status`
 
-## Naming Rules
+```json
+"status": { "rating": "tweaks-required", "tested_on": "2026-12-03", "hardware": "Apple M4" }
+```
 
-- `id` should be lowercase ASCII with hyphens.
-- Steam app ids should remain numeric.
-- Risk notes should be short and factual.
-- Do not include secrets, account data, install-specific paths, or copied proprietary configuration.
+Ratings: `works`, `tweaks-required`, `experimental`, `broken`. Only rate what you actually played. Test notes go in [docs/trial-log.md](trial-log.md), not the profile.
+
+## `launch`
+
+| Field | Meaning |
+| --- | --- |
+| `steam_required` | Default `true`. When the game is started from its own executable, MacWin first makes sure Windows Steam is running and signed in. |
+| `default_executable` | Path inside the game's install folder. When set, MacWin starts this file directly instead of using Steam's `-applaunch`. Useful when a launcher or prerequisite dialog fails under Wine. |
+| `arguments` | Arguments for the executable, such as `["-d3d12"]`. |
+| `renderer` | Sikarugir renderer to load: `d3dmetal`, `dxmt` or `dxvk`. Check it with `macwin diagnose <id>`. |
+| `env` | Extra environment variables, such as `{"WINEDLLOVERRIDES": "xinput1_3=n,b"}`. Applied last. |
+
+## `fixes`
+
+Changes MacWin can make to a game's files, and undo. Each fix has `id`, `title`, `description`, `type`, and optionally `"experimental": true`. Experimental fixes only apply when named with `--fix-id`.
+
+### `ini-set`
+
+Sets `key=value` in a settings file after saving a backup next to it.
+
+```json
+{
+  "id": "isaac-disable-mods",
+  "title": "Disable Isaac mods for a clean launch test",
+  "description": "Sets EnableMods=0 after saving a backup.",
+  "type": "ini-set",
+  "file": "{documents}/My Games/Binding of Isaac Repentance/options.ini",
+  "key": "EnableMods",
+  "value": "0",
+  "backup_suffix": ".macwin-mods-backup"
+}
+```
+
+`backup_suffix` is optional (default `.macwin-backup`). MacWin refuses to apply if a backup already exists or the key isn't in the file.
+
+### `copy-files`
+
+Copies named files into a folder and writes a manifest, so undo removes only the files MacWin copied.
+
+```json
+{
+  "id": "my-game-vcrun",
+  "title": "Copy the VC++ runtime next to the game",
+  "description": "Some games look for runtime DLLs in their own folder.",
+  "type": "copy-files",
+  "from": "{prefix}/drive_c/windows/system32",
+  "to": "{game}",
+  "files": ["msvcp140.dll", "vcruntime140.dll"],
+  "manifest": ".macwin-my-game-vcrun.json"
+}
+```
+
+`manifest` is optional (default `.macwin-<id>.json`). Files already in the destination are left alone and never removed.
+
+### Placeholders
+
+| Placeholder | Resolves to |
+| --- | --- |
+| `{game}` | The game's install folder, from its Steam manifest |
+| `{prefix}` | The Wine prefix (the folder that contains `drive_c`) |
+| `{wrapper}` | The Sikarugir `.app` attached to the prefix |
+| `{documents}` | The Wine user's Documents folder. Must start the path. If several Wine users have the file, MacWin refuses to guess. |
+
+Unknown fix types and placeholders are rejected when profiles load.
+
+## Rules
+
+- Never include account data, install-specific paths from your own Mac, or copied proprietary files.
+- If a game needs something these two fix types can't express, open an issue rather than adding game-specific Python.

@@ -10,33 +10,12 @@
   },
   "compatibility": {
     "preferred_backend": "sikarugir",
-    "graphics": ["d3d12-d3dmetal", "d3d11-d3dmetal", "dxmt", "dxvk"],
-    "apple_silicon_notes": "Using the shared Sikarugir MacWin.app wrapper on Apple Silicon. Vulkan was tested and the game reported that the project is not configured to support it. D3D11 paths fail the feature-level check. D3D12 through D3DMetal is the current reproducible trial path, but it is not confirmed runnable."
+    "graphics": ["d3dmetal"]
   },
-  "runtime_dependencies": [
-    {
-      "id": "vcrun2022-x64",
-      "name": "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
-      "status": "installed",
-      "installed_on": "2026-07-22",
-      "evidence": "HKLM\\Software\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64 reports Installed=1 and Version=v14.51.36247.00; meccha-app-local-vcrun2022-x64 copied the runtime DLLs next to PenguinHotel.exe."
-    }
-  ],
-  "runtime_status": {
+  "status": {
     "rating": "tweaks-required",
     "tested_on": "2026-12-03",
-    "runner": "sikarugir",
-    "wrapper": "MacWin.app",
-    "notes": [
-      "Steam app manifest 4704690 is installed.",
-      "Microsoft Visual C++ 2015-2022 Redistributable x64 registry key is present.",
-      "MacWin applied meccha-app-local-vcrun2022-x64 after the game still showed a VC++ runtime dialog.",
-      "DXMT and D3DMetal D3D11 attempts still logged Wine's built-in D3D11 feature-level failure.",
-      "Vulkan launch reached MoltenVK but failed with: Unable to launch with RHI 'Vulkan' since the project is not configured to support it.",
-      "D3D12 through D3DMetal created a MoltenVK device, then the process exited without a new Unreal crash report.",
-      "2026-12-03: the earlier failures used Wine's wined3d fallback because MacWin set WINEDLLPATH instead of WINEDLLPATH_PREPEND. With Sikarugir's launcher environment, D3DMetal loads and renders D3D12; gameplay is unverified.",
-      "2026-12-03: runs on an Apple M4 after MacWin started passing the wrapper's WINEESYNC/WINEMSYNC settings."
-    ]
+    "hardware": "Apple M4"
   },
   "risk_notes": [
     "Online multiplayer and Steam networking may need additional testing.",
@@ -47,5 +26,38 @@
     "default_executable": "Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe",
     "renderer": "d3dmetal",
     "arguments": ["-d3d12"]
-  }
+  },
+  "fixes": [
+    {
+      "id": "meccha-app-local-vcrun2022-x64",
+      "title": "Copy VC++ 2015-2022 x64 runtime next to MECCHA",
+      "description": "Copies the x64 VC++ runtime DLLs from the prefix into MECCHA's install folder. Some Unreal games check for app-local runtime files even when the redistributable is installed.",
+      "type": "copy-files",
+      "from": "{prefix}/drive_c/windows/system32",
+      "to": "{game}",
+      "files": [
+        "concrt140.dll",
+        "msvcp140.dll",
+        "msvcp140_1.dll",
+        "msvcp140_2.dll",
+        "msvcp140_atomic_wait.dll",
+        "msvcp140_codecvt_ids.dll",
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+        "vcruntime140_threads.dll"
+      ],
+      "manifest": ".macwin-vcrun2022-x64.json"
+    },
+    {
+      "id": "meccha-app-local-dxmt-renderer",
+      "title": "Copy DXMT renderer next to MECCHA (historical experiment)",
+      "description": "Kept so earlier installs can undo it. These DLLs override the D3DMetal renderer this profile now uses, so do not apply it.",
+      "type": "copy-files",
+      "experimental": true,
+      "from": "{wrapper}/Contents/Frameworks/renderer/dxmt/wine/x86_64-windows",
+      "to": "{game}/Chameleon/Binaries/Win64",
+      "files": ["d3d10core.dll", "d3d11.dll", "dxgi.dll", "nvapi64.dll", "nvngx.dll", "winemetal.dll"],
+      "manifest": ".macwin-dxmt-renderer.json"
+    }
+  ]
 }

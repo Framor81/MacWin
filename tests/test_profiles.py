@@ -70,6 +70,29 @@ class ProfilesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_profile_file(path)
 
+    def assert_invalid_fix(self, fix: dict, message: str) -> None:
+        invalid = dict(VALID_PROFILE, fixes=[fix])
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "sample.json"
+            path.write_text(json.dumps(invalid), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, message):
+                load_profile_file(path)
+
+    def test_fix_type_must_be_known(self) -> None:
+        self.assert_invalid_fix({"id": "x", "title": "X", "type": "run-script"}, "unknown type 'run-script'")
+
+    def test_fix_needs_its_type_fields(self) -> None:
+        self.assert_invalid_fix({"id": "x", "title": "X", "type": "ini-set", "file": "{game}/a.ini"}, "needs 'key'")
+
+    def test_fix_placeholders_must_be_known(self) -> None:
+        fix = {"id": "x", "title": "X", "type": "ini-set", "file": "{home}/a.ini", "key": "k", "value": "v"}
+        self.assert_invalid_fix(fix, "unknown placeholder {home}")
+
+    def test_shipped_profiles_are_valid(self) -> None:
+        profiles = load_profiles()
+        self.assertEqual({profile.id for profile in profiles}, {"repentance", "meccha-chameleon"})
+        self.assertTrue(all(profile.status and profile.status.get("rating") for profile in profiles))
+
 
 if __name__ == "__main__":
     unittest.main()

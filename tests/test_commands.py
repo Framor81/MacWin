@@ -60,6 +60,7 @@ def meccha_profile() -> GameProfile:
             "default_executable": "Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe",
             "renderer": "d3dmetal",
             "arguments": ["-d3d11"],
+            "env": {"DXVK_HUD": "1"},
         },
     )
 
@@ -246,6 +247,7 @@ class CommandsTest(unittest.TestCase):
         self.assertNotIn("WINEDLLPATH", result.command.env)
         self.assertNotIn("WINEDLLOVERRIDES", result.command.env)
         self.assertEqual(result.command.env["WINEMSYNC"], "1")
+        self.assertEqual(result.command.env["DXVK_HUD"], "1")
         self.assertEqual(result.command.env["WINEESYNC"], "1")
         self.assertNotIn("DXVK", result.command.env)
         self.assertIn(str(renderer_external), result.command.env["DYLD_FALLBACK_LIBRARY_PATH"])

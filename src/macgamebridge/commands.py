@@ -6,7 +6,7 @@ import plistlib
 import signal
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .config import AppPaths, default_app_paths
@@ -97,6 +97,12 @@ def profile_launch_args(profile: GameProfile) -> list[str]:
     if not isinstance(value, list):
         return []
     return [item for item in value if isinstance(item, str)]
+
+
+def profile_env(profile: GameProfile) -> dict[str, str]:
+    """Extra environment variables a profile sets, such as WINEDLLOVERRIDES."""
+    value = (profile.launch or {}).get("env")
+    return {str(key): str(item) for key, item in value.items()} if isinstance(value, dict) else {}
 
 
 def profile_renderer(profile: GameProfile) -> str | None:
@@ -325,6 +331,7 @@ def build_dry_run(
         profile_launch_args(profile),
         renderer,
     )
+    command = replace(command, env={**command.env, **profile_env(profile)})
     return DryRunResult(
         profile=profile,
         prefix=prefix,

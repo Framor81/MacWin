@@ -11,28 +11,30 @@
   },
   "compatibility": {
     "preferred_backend": "sikarugir",
-    "graphics": ["dxvk", "d3dmetal"],
-    "apple_silicon_notes": "Previously tested on one Apple M4 Mac through Sikarugir with Rosetta 2. Other Macs and current game updates need validation."
+    "graphics": ["dxvk", "d3dmetal"]
   },
-  "runtime_status": {
+  "status": {
     "rating": "tweaks-required",
     "tested_on": "2026-07-22",
-    "runner": "sikarugir",
-    "wrapper": "MacWin.app",
-    "notes": [
-      "Base app manifest 250900 is installed.",
-      "User reported the game opened and appeared to run well.",
-      "Repentance DLC may not appear as a separate appmanifest even when available in-game.",
-      "After a later crash in isaac-ng.exe, MacWin tried isaac-disable-bundled-openal, but it prevented launch and was undone.",
-      "Current test fix is isaac-disable-mods because the latest game log shows Stats+ Lua errors and missing entity config warnings before the minidump."
-    ]
+    "hardware": "Apple M4"
   },
   "risk_notes": [
     "Repentance is DLC, so the base game install must be present.",
     "Workshop mods are separate from the compatibility wrapper and should be handled after launch works."
   ],
   "launch": {
-    "steam_required": true,
-    "default_executable": null
-  }
+    "steam_required": true
+  },
+  "fixes": [
+    {
+      "id": "isaac-disable-mods",
+      "title": "Disable Isaac mods for a clean launch test",
+      "description": "Sets EnableMods=0 in Isaac's options.ini after saving a backup. Use it when mods crash the game. Close Isaac first.",
+      "type": "ini-set",
+      "file": "{documents}/My Games/Binding of Isaac Repentance/options.ini",
+      "key": "EnableMods",
+      "value": "0",
+      "backup_suffix": ".macwin-mods-backup"
+    }
+  ]
 }

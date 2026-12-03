@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+import re
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from .paths import profile_dir
+
+FIX_FIELDS = {"ini-set": ("file", "key", "value"), "copy-files": ("from", "to", "files")}
+FIX_PATH_FIELDS = ("file", "from", "to")
+PLACEHOLDERS = {"{game}", "{prefix}", "{wrapper}", "{documents}"}
 
 
 @dataclass(frozen=True)
@@ -18,9 +23,9 @@ class GameProfile:
     preferred_backend: str
     graphics: list[str]
     risk_notes: list[str]
-    runtime_status: dict[str, Any] | None = None
-    runtime_dependencies: list[dict[str, Any]] | None = None
+    status: dict[str, Any] | None = None
     launch: dict[str, Any] | None = None
+    fixes: list[dict[str, Any]] = field(default_factory=list)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, sort_keys=True)
@@ -39,9 +44,9 @@ def load_profile_file(path: Path) -> GameProfile:
         preferred_backend=data["compatibility"]["preferred_backend"],
         graphics=list(data["compatibility"]["graphics"]),
         risk_notes=list(data.get("risk_notes", [])),
-        runtime_status=data.get("runtime_status"),
-        runtime_dependencies=data.get("runtime_dependencies"),
+        status=data.get("status"),
         launch=data.get("launch"),
+        fixes=list(data.get("fixes", [])),
     )
 
 
@@ -91,3 +96,31 @@ def validate_profile_data(data: dict[str, Any], path: Path) -> None:
     launch = data.get("launch")
     if launch is not None and not isinstance(launch, dict):
         raise ValueError(f"{path}: launch must be an object when present")
+    if launch is not None and not isinstance(launch.get("env", {}), dict):
+        raise ValueError(f"{path}: launch.env must be an object")
+
+    for fix in data.get("fixes", []):
+        validate_fix(fix, path)
+
+
+def validate_fix(fix: dict[str, Any], path: Path) -> None:
+    for key in ("id", "title", "type"):
+        if not isinstance(fix.get(key), str) or not fix[key]:
+            raise ValueError(f"{path}: every fix needs a string '{key}'")
+    name = f"{path}: fix '{fix['id']}'"
+    if fix["type"] not in FIX_FIELDS:
+        raise ValueError(f"{name}: unknown type '{fix['type']}'. Use one of: {', '.join(FIX_FIELDS)}")
+    for key in FIX_FIELDS[fix["type"]]:
+        if key not in fix:
+            raise ValueError(f"{name}: '{fix['type']}' needs '{key}'")
+    if fix["type"] == "copy-files" and not (isinstance(fix["files"], list) and fix["files"]):
+        raise ValueError(f"{name}: 'files' must be a non-empty list")
+    for key in FIX_PATH_FIELDS:
+        value = fix.get(key)
+        if value is None:
+            continue
+        unknown = set(re.findall(r"\{[^}]*\}", value)) - PLACEHOLDERS
+        if unknown:
+            raise ValueError(f"{name}: unknown placeholder {', '.join(sorted(unknown))}")
+        if "{documents}" in value and not value.startswith("{documents}/"):
+            raise ValueError(f"{name}: {{documents}} must start the path")
