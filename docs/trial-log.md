@@ -4,6 +4,8 @@ Raw notes from the maintainer's test machine (Apple M4, Sikarugir wrapper, Roset
 
 ## The Binding of Isaac: Repentance
 
+**Status (2026-12-03): plays on the M4 test Mac** with `macwin launch run repentance`, Workshop mods enabled (External Item Descriptions, Stats+, True Co-op and others). No fixes were needed for this run.
+
 Base app `250900` is installed in the Sikarugir `MacWin.app` wrapper, and the first manual run opened successfully on 2026-07-22. After a later `isaac-ng.exe` page fault, an OpenAL experiment was undone because it prevented launch. The active Isaac checkpoint is the reversible `isaac-disable-mods` fix, which sets `EnableMods=0` in `options.ini` after saving a backup.
 
 ## MECCHA CHAMELEON

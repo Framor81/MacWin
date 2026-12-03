@@ -14,8 +14,8 @@
     "graphics": ["dxvk", "d3dmetal"]
   },
   "status": {
-    "rating": "tweaks-required",
-    "tested_on": "2026-07-22",
+    "rating": "works",
+    "tested_on": "2026-12-03",
     "hardware": "Apple M4"
   },
   "risk_notes": [
