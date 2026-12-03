@@ -17,3 +17,4 @@ prefixes/
 .env.*
 .build/
 .swiftpm/
+media-kit/

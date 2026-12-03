@@ -111,7 +111,10 @@ public func buildPrefix(app: URL, log: URL, timeout: TimeInterval = 300, poll: T
         lastSize = size
     }
     guard settled else { throw MacWinError("The Wine prefix wasn't built within \(Int(timeout)) seconds. Log: \(log.path)") }
+    // The launcher ignores SIGTERM, so follow up with SIGKILL if it is still there.
     killpg(launcher, SIGTERM)
+    Thread.sleep(forTimeInterval: 2)
+    if kill(launcher, 0) == 0 { killpg(launcher, SIGKILL) }
     return "built"
 }
 

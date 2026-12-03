@@ -64,8 +64,9 @@ struct LibraryItem: Identifiable, Equatable {
 
 /// Everything the window shows. Slow work runs off the main thread; results come back on it.
 @Observable final class AppModel {
-    let prefixID = defaultPrefixID
-    let setupName = "MacWin Steam"
+    // MACWIN_PREFIX and MACWIN_SETUP_NAME let a second, separate setup run (for demos and testing).
+    let prefixID = ProcessInfo.processInfo.environment["MACWIN_PREFIX"].flatMap { (try? validatePrefixID($0)) == nil ? nil : $0 } ?? defaultPrefixID
+    let setupName = ProcessInfo.processInfo.environment["MACWIN_SETUP_NAME"] ?? "MacWin Steam"
     let paths = AppPaths()
 
     var sikarugir: CheckState = .checking
@@ -181,8 +182,8 @@ struct LibraryItem: Identifiable, Equatable {
                 DispatchQueue.main.async {
                     switch event {
                     case let .step(n, title): self.setupStep = n; self.setupLines.append(title)
-                    case let .result(text): self.setupLines[self.setupLines.count - 1] += ": " + text
-                    case let .note(text): self.setupLines.append(text)
+                    case let .result(text): self.setupLines[self.setupLines.count - 1] += ": " + tildePaths(text)
+                    case let .note(text): self.setupLines.append(tildePaths(text))
                     }
                 }
             }
@@ -306,6 +307,9 @@ struct LibraryItem: Identifiable, Equatable {
         }
     }
 }
+
+/// Show the home folder as ~, so the setup log doesn't spell out the user's account name.
+func tildePaths(_ text: String) -> String { text.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
 
 func wrapper(prefixID: String, paths: AppPaths) throws -> (prefix: URL, steamExe: URL, app: URL) {
     let prefix = try prefixStatus(prefixID, paths)
