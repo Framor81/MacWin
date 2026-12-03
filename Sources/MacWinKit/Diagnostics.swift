@@ -1,0 +1,117 @@
+import Darwin
+import Foundation
+
+// MARK: doctor
+
+public struct Diagnostic: Equatable {
+    public let name: String
+    public let status: String
+    public let detail: String
+}
+
+func machine() -> String {
+    var info = utsname()
+    uname(&info)
+    return withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+}
+
+func macOSVersion() -> String {
+    let plist = URL(fileURLWithPath: "/System/Library/CoreServices/SystemVersion.plist")
+    guard let data = try? Data(contentsOf: plist),
+          let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return "unknown" }
+    return info["ProductVersion"] as? String ?? "unknown"
+}
+
+public func rosettaInstalled() -> Bool? {
+    guard machine() == "arm64" else { return nil }
+    return run(["/usr/sbin/pkgutil", "--pkg-info", "com.apple.pkg.RosettaUpdateAuto"]).status == 0
+}
+
+public func collectDiagnostics() -> [Diagnostic] {
+    var diagnostics = [Diagnostic(name: "macOS", status: "info", detail: macOSVersion()),
+                       Diagnostic(name: "CPU", status: "info", detail: machine())]
+    if let rosetta = rosettaInstalled() {
+        diagnostics.append(Diagnostic(name: "Rosetta", status: rosetta ? "ok" : "missing", detail: rosetta ? "installed" : "not installed"))
+    }
+    let open = which("open") != nil
+    diagnostics.append(Diagnostic(name: "open", status: open ? "ok" : "missing",
+                                  detail: open ? "macOS app launcher found" : "required macOS command not found"))
+    let runners = discoverRunners()
+    if let preferred = runners.first {
+        diagnostics.append(Diagnostic(name: "Runner", status: "ok",
+                                      detail: "\(preferred.name) preferred; detected \(runners.map(\.name).joined(separator: ", "))"))
+    } else {
+        diagnostics.append(Diagnostic(name: "Runner", status: "missing", detail: "install a free Wine or Sikarugir runner"))
+    }
+    let roots = findSteamRoots()
+    diagnostics.append(roots.isEmpty ? Diagnostic(name: "Steam", status: "missing", detail: "no local Steam root found")
+                                     : Diagnostic(name: "Steam", status: "ok", detail: "\(roots.count) likely root found"))
+    return diagnostics
+}
+
+public func formatDiagnostics(_ diagnostics: [Diagnostic]) -> String {
+    (["System doctor", "============="] + diagnostics.map { "\($0.name): \($0.status) (\($0.detail))" }).joined(separator: "\n")
+}
+
+public func diagnosticsJSON(_ diagnostics: [Diagnostic]) -> String {
+    JSONValue.object([("diagnostics", .array(diagnostics.map {
+        .object([("detail", .string($0.detail)), ("name", .string($0.name)), ("status", .string($0.status))])
+    }))]).dumps()
+}
+
+// MARK: diagnose
+
+let graphicsDLLs: Set<String> = ["d3d9", "d3d10core", "d3d11", "d3d12", "d3d12core", "dxgi", "wined3d", "winemetal"]
+let loadedLine = try! NSRegularExpression(pattern: "Loaded L\"([^\"]+)\" at \\S+: (\\w+)")
+
+public struct Diagnosis: Equatable {
+    public let renderer: String?
+    public let loaded: [String: String]
+    public let d3dmetalActive: Bool
+    public let wined3dFallback: Bool
+
+    public var verdict: String {
+        if wined3dFallback { return "Wine's built-in graphics (wined3d) were used, so the profile's renderer did not load." }
+        if loaded.isEmpty { return "No Direct3D DLLs loaded. The game may have exited early, or it uses OpenGL or Vulkan." }
+        if renderer == "d3dmetal" {
+            return d3dmetalActive ? "D3DMetal loaded and is rendering." : "Direct3D loaded, but D3DMetal never reported activity."
+        }
+        return "Direct3D loaded without falling back to wined3d."
+    }
+}
+
+public func analyzeLog(_ text: String, renderer: String?) -> Diagnosis {
+    var loaded: [String: String] = [:]
+    let ns = text as NSString
+    for match in loadedLine.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+        let path = ns.substring(with: match.range(at: 1)).replacingOccurrences(of: "\\\\", with: "\\")
+        var name = (path.split(separator: "\\").last.map(String.init) ?? path).lowercased()
+        if name.hasSuffix(".dll") { name.removeLast(4) }
+        if graphicsDLLs.contains(name) { loaded[name] = "\(ns.substring(with: match.range(at: 2)))  \(path)" }
+    }
+    return Diagnosis(renderer: renderer, loaded: loaded,
+                     d3dmetalActive: text.contains("[D3DMetal:") || text.contains("[metal-shaderconverter]"),
+                     wined3dFallback: text.contains("wined3d_adapter_create") || loaded["wined3d"] != nil)
+}
+
+public func runDiagnose(_ profile: GameProfile, prefixID: String, seconds: TimeInterval,
+                        paths: AppPaths = AppPaths()) throws -> (Diagnosis, URL) {
+    let result = try launchProfile(profile, prefixID: prefixID, paths: paths, extraEnv: Env([("WINEDEBUG", "+loaddll,-plugplay")]))
+    guard result.summary.status == "started" else {
+        throw MacWinError("Cannot diagnose: " + result.summary.blockers.joined(separator: "; "))
+    }
+    Thread.sleep(forTimeInterval: seconds)
+    _ = try stopPrefix(prefixID, paths: paths)
+    let log = URL(fileURLWithPath: result.summary.logPath)
+    return (analyzeLog(readText(log) ?? "", renderer: profile.renderer), log)
+}
+
+public func formatDiagnosis(_ name: String, _ diagnosis: Diagnosis, log: URL?) -> String {
+    var lines = ["Diagnose: \(name)", "Renderer in profile: \(diagnosis.renderer ?? "none")", "", "Graphics DLLs loaded:"]
+    lines += diagnosis.loaded.sorted { $0.key < $1.key }.map { "  " + $0.key.padding(toLength: max(10, $0.key.count), withPad: " ", startingAt: 0) + " " + $0.value }
+    if diagnosis.loaded.isEmpty { lines.append("  none") }
+    lines += ["", "D3DMetal activity: \(diagnosis.d3dmetalActive ? "yes" : "no")",
+              "Fell back to wined3d: \(diagnosis.wined3dFallback ? "yes" : "no")", "", "Verdict: \(diagnosis.verdict)"]
+    if let log { lines.append("Log: \(log.path)") }
+    return lines.joined(separator: "\n")
+}

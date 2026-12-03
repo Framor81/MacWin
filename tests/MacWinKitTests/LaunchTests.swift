@@ -1,0 +1,137 @@
+import Foundation
+import Testing
+@testable import MacWinKit
+
+@Suite struct LaunchTests {
+    let isaac = profile(id: "repentance", name: "Isaac", ids: [("base_game", 250900), ("dlc", 1426300)])
+    let meccha = profile(id: "meccha-chameleon", name: "MECCHA", ids: [("game", 4704690)], launch: .object([
+        ("default_executable", .string("Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe")),
+        ("renderer", .string("d3dmetal")), ("arguments", .array([.string("-d3d11")])),
+        ("env", .object([("DXVK_HUD", .string("1"))])),
+    ]))
+
+    @Test func missingPrefixIsABlocker() throws {
+        let result = try buildDryRun(isaac, paths: TempDir().paths, runners: [])
+        #expect(!result.ready)
+        #expect(result.blockers.contains("Prefix 'steam-main' does not exist."))
+    }
+
+    @Test func blockedLaunchWritesSummary() throws {
+        let temp = TempDir()
+        let result = try launchProfile(isaac, paths: temp.paths, runners: [], say: { _ in })
+        #expect(result.summary.status == "blocked")
+        #expect(result.summaryPath.lastPathComponent == "latest.json")
+        #expect(read(result.summaryPath).contains("\"status\": \"blocked\""))
+    }
+
+    @Test func plainWineUsesApplaunch() throws {
+        let temp = TempDir()
+        let prefix = prefixPath("steam-main", temp.paths)
+        temp.write("Library/Application Support/MacWin/prefixes/steam-main/drive_c/Program Files (x86)/Steam/steam.exe")
+        temp.write("Library/Application Support/MacWin/prefixes/steam-main/drive_c/Program Files (x86)/Steam/steamapps/appmanifest_250900.acf", acf(250900, "Isaac"))
+        let wine = Runner(id: "wine", name: "Wine", path: URL(fileURLWithPath: "/usr/local/bin/wine"), warnings: ["Gatekeeper warning"])
+        let result = try buildDryRun(isaac, paths: temp.paths, runners: [wine])
+        #expect(result.ready)
+        #expect(result.command!.argv.contains("-applaunch"))
+        #expect(result.command!.env["WINEPREFIX"] == prefix.path)
+        #expect(result.warnings == ["Gatekeeper warning"])
+    }
+
+    /// A Sikarugir wrapper with Windows Steam, attached to steam-main.
+    func wrapper(_ temp: TempDir, plist: [String: Any] = [:]) throws -> URL {
+        let app = temp.mkdir("MacWin.app")
+        temp.write("MacWin.app/Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/steam.exe")
+        temp.mkdir("MacWin.app/Contents/SharedSupport/wine/bin")
+        temp.mkdir("MacWin.app/Contents/Frameworks/renderer/d3dmetal/wine")
+        temp.mkdir("MacWin.app/Contents/Frameworks/renderer/d3dmetal/external")
+        writePlist(plist, to: app)
+        try attachSikarugirWrapper("steam-main", wrapper: app, temp.paths)
+        return app
+    }
+
+    let steamapps = "MacWin.app/Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/steamapps"
+
+    @Test func wrapperUsesBundledWine() throws {
+        let temp = TempDir()
+        _ = try wrapper(temp)
+        temp.write("\(steamapps)/appmanifest_250900.acf", acf(250900, "Isaac"))
+        let result = try buildDryRun(isaac, paths: temp.paths, runners: [sikarugir])
+        #expect(result.ready)
+        #expect(result.command!.argv[0].hasSuffix("SharedSupport/wine/bin/wine"))
+        #expect(result.command!.env["DYLD_FALLBACK_LIBRARY_PATH"] != nil)
+    }
+
+    @Test func directExecutableGetsRendererAndSyncEnv() throws {
+        let temp = TempDir()
+        let app = try wrapper(temp, plist: ["WINEESYNC": 1, "WINEMSYNC": 1, "DXVK": 0])
+        temp.write("\(steamapps)/appmanifest_4704690.acf", acf(4704690, "MECCHA CHAMELEON"))
+        let binary = temp.write("\(steamapps)/common/MECCHA CHAMELEON/Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe")
+        let renderer = app / "Contents/Frameworks/renderer/d3dmetal/wine"
+        let external = app / "Contents/Frameworks/renderer/d3dmetal/external"
+
+        let command = try #require(try buildDryRun(meccha, paths: temp.paths, runners: [sikarugir]).command)
+        #expect(!command.argv.contains("-applaunch"))
+        #expect(command.argv[1] == binary.path && command.argv[2] == "-d3d11")
+        #expect(command.env["SteamAppId"] == "4704690" && command.env["SteamGameId"] == "4704690")
+        #expect(command.env["WINEDLLPATH_PREPEND"] == renderer.path)
+        #expect(command.env["CX_D3DMETALPATH"] == external.path)
+        #expect(command.env["CX_APPLEGPTK_LIBD3DSHARED_PATH"] == (external / "libd3dshared.dylib").path)
+        #expect(command.env["WINEDLLPATH"] == nil && command.env["WINEDLLOVERRIDES"] == nil && command.env["DXVK"] == nil)
+        #expect(command.env["WINEMSYNC"] == "1" && command.env["WINEESYNC"] == "1")
+        #expect(command.env["DXVK_HUD"] == "1")
+        #expect(command.env["DYLD_FALLBACK_LIBRARY_PATH"]!.contains(external.path))
+        #expect(command.cwd.path == binary.deletingLastPathComponent().path)
+        #expect(command.env.pairs.first?.0 == "WINEPREFIX")
+    }
+
+    @Test func missingRendererIsABlocker() throws {
+        let temp = TempDir()
+        let app = try wrapper(temp)
+        try FileManager.default.removeItem(at: app / "Contents/Frameworks/renderer/d3dmetal")
+        temp.write("\(steamapps)/appmanifest_4704690.acf", acf(4704690, "MECCHA CHAMELEON"))
+        temp.write("\(steamapps)/common/MECCHA CHAMELEON/Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe")
+        let result = try buildDryRun(meccha, paths: temp.paths, runners: [sikarugir])
+        #expect(result.blockers == ["Renderer 'd3dmetal' is missing from the Sikarugir wrapper."])
+    }
+}
+
+@Suite struct SteamSessionTests {
+    let log = """
+    [2026-12-03 03:20:00] [Logged On, 4, 7] [U:1:1] RecvMsgClientLogOnResponse() : processing complete
+    [2026-12-03 03:34:00] [Logging Off, 4, 7] [U:1:1] LogOff()
+    [2026-12-03 03:37:11] [Connecting, 4, 0] [U:1:1] PingWebSocketCM() starting...
+    [2026-12-03 03:37:12] [Logging On, 4, 7] [U:1:1] RecvMsgClientLogOnResponse() : [U:1:1] 'OK'
+    [2026-12-03 03:37:12] [Logged On, 4, 7] [U:1:1] RecvMsgClientLogOnResponse() : processing complete
+    [2026-12-03 03:37:12] CClientJobGetClientUpdateHosts: cached version not expired
+    """
+
+    @Test func latestStateWins() {
+        #expect(lastLoginState(log) == "Logged On")
+        #expect(lastLoginState(log.components(separatedBy: "[2026-12-03 03:37")[0]) == "Logging Off")
+        #expect(lastLoginState(log, since: logTimeFormat.date(from: "2026-12-03 03:40:00")) == nil)
+        #expect(lastLoginState(log.replacingOccurrences(of: "\n", with: "\r\n")) == "Logged On")  // Steam writes CRLF
+    }
+
+    func command(_ argv: String...) -> LaunchCommand {
+        LaunchCommand(env: Env(), argv: argv, cwd: URL(fileURLWithPath: "."), logPath: URL(fileURLWithPath: "log"))
+    }
+
+    @Test func onlyDirectLaunchesNeedRunningSteam() {
+        #expect(needsRunningSteam(profile(launch: .object([("steam_required", .bool(true))])), command("wine", "game.exe")))
+        #expect(!needsRunningSteam(profile(), command("wine", "steam.exe", "-applaunch", "1")))
+        #expect(!needsRunningSteam(profile(launch: .object([("steam_required", .bool(false))])), command("wine", "game.exe")))
+    }
+
+    let prefix = URL(fileURLWithPath: "/Apps/Mine.app/Contents/SharedSupport/prefix")
+    let mine = "/Apps/Mine.app/Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/"
+    let other = "/Apps/Other.app/Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/"
+
+    func fake(ps: String, lsof: String = "") -> ([String]) -> String { { $0[0] == "/bin/ps" ? ps : lsof } }
+
+    @Test func steamRunningTellsWrappersApart() {
+        #expect(steamRunning(prefix, run: fake(ps: "  101 \(mine)steam.exe -silent\n")))
+        #expect(!steamRunning(prefix, run: fake(ps: "  101 \(other)steam.exe -silent\n  102 C:\\Program Files (x86)\\Steam\\steam.exe\n",
+                                                lsof: "n\(other)steamclient.dll\n")))
+        #expect(steamRunning(prefix, run: fake(ps: "  102 C:\\Program Files (x86)\\Steam\\steam.exe\n", lsof: "n\(mine)steamclient.dll\n")))
+    }
+}
