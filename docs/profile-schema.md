@@ -1,8 +1,8 @@
 # Profile Schema
 
-A profile is one JSON file describing how to run one game. Adding a game means adding a profile; no Python is needed. Profiles live in `src/macgamebridge/data/profiles/` and ship inside the package. Set `MACGAMEBRIDGE_PROFILE_DIR` to load them from another folder while you experiment.
+A profile is one JSON file describing how to run one game. Adding a game means adding a profile; no Python is needed. Profiles live in `src/macwin/data/profiles/` and ship inside the package. Set `MACWIN_PROFILE_DIR` to load them from another folder while you experiment.
 
-Full example: [meccha-chameleon.json](../src/macgamebridge/data/profiles/meccha-chameleon.json).
+Full example: [meccha-chameleon.json](../src/macwin/data/profiles/meccha-chameleon.json).
 
 ## Required
 

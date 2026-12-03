@@ -51,7 +51,7 @@ def check_archive(path: Path) -> None:
     bundled = {
         PurePosixPath(name).name
         for name in names
-        if "macgamebridge/data/profiles/" in name
+        if "macwin/data/profiles/" in name
     }
     if not REQUIRED_PROFILES <= bundled:
         raise ValueError(f"Missing packaged profiles in {path.name}: {sorted(REQUIRED_PROFILES - bundled)}")

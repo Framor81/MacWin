@@ -5,12 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import macgamebridge.fixes as fixes_module
-from macgamebridge.config import AppPaths
-from macgamebridge.fixes import apply_fixes, plan_fixes, undo_fixes
-from macgamebridge.paths import profile_dir
-from macgamebridge.prefixes import attach_sikarugir_wrapper, create_prefix
-from macgamebridge.profiles import load_profile_file
+import macwin.fixes as fixes_module
+from macwin.config import AppPaths
+from macwin.fixes import apply_fixes, plan_fixes, undo_fixes
+from macwin.paths import profile_dir
+from macwin.prefixes import attach_sikarugir_wrapper, create_prefix
+from macwin.profiles import load_profile_file
 
 ISAAC_ACF = '"AppState"\n{\n "appid" "250900"\n "installdir" "The Binding of Isaac Rebirth"\n "StateFlags" "4"\n}\n'
 MECCHA_ACF = '"AppState"\n{\n "appid" "4704690"\n "installdir" "MECCHA CHAMELEON"\n "StateFlags" "4"\n}\n'

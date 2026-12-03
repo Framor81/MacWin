@@ -52,7 +52,7 @@ Each profile should eventually include a runnability rating:
 - Runner: Sikarugir
 - Wrapper: `MacWin.app`
 - Evidence: Steam app manifest `250900` is installed, and the user reported the game opened and appeared to run well.
-- Launch command: `macgamebridge launch run repentance` starts app id `250900` and writes local logs.
+- Launch command: `macwin launch run repentance` starts app id `250900` and writes local logs.
 - Reverted fix: `isaac-disable-bundled-openal` was tried after a crash, but it prevented launch and was undone.
 - Active test fix: `isaac-disable-mods` sets `EnableMods=0` with an `options.ini` backup. The latest Isaac log showed Stats+ Lua errors and missing entity config warnings before the minidump.
 - Note: Repentance DLC may not appear as a separate app manifest even when present in-game.

@@ -2,9 +2,9 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from macgamebridge.commands import LaunchCommand, needs_running_steam
-from macgamebridge.profiles import GameProfile
-from macgamebridge.steam_session import last_login_state
+from macwin.commands import LaunchCommand, needs_running_steam
+from macwin.profiles import GameProfile
+from macwin.steam_session import last_login_state
 
 LOG = """\
 [2026-12-03 03:20:00] [Logged On, 4, 7] [U:1:1] RecvMsgClientLogOnResponse() : processing complete

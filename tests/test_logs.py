@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macgamebridge.config import AppPaths
-from macgamebridge.logs import LaunchSummary, read_launch_summary, write_launch_summary
+from macwin.config import AppPaths
+from macwin.logs import LaunchSummary, read_launch_summary, write_launch_summary
 
 
 class LogsTest(unittest.TestCase):

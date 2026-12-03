@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macgamebridge.config import default_app_paths, ensure_app_paths, reject_secret_keys
+from macwin.config import default_app_paths, ensure_app_paths, reject_secret_keys
 
 
 class ConfigTest(unittest.TestCase):

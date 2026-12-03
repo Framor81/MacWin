@@ -1,21 +1,12 @@
-.PHONY: checkpoints doctor list package setup-guide state test
+.PHONY: doctor list package test
 
 PYTHON ?= python3
 
 doctor:
-	PYTHONPATH=src $(PYTHON) -m macgamebridge doctor
-
-checkpoints:
-	PYTHONPATH=src $(PYTHON) -m macgamebridge checkpoints
+	PYTHONPATH=src $(PYTHON) -m macwin doctor
 
 list:
-	PYTHONPATH=src $(PYTHON) -m macgamebridge list
-
-setup-guide:
-	PYTHONPATH=src $(PYTHON) -m macgamebridge tooling
-
-state:
-	PYTHONPATH=src $(PYTHON) -m macgamebridge state
+	PYTHONPATH=src $(PYTHON) -m macwin list
 
 test:
 	PYTHONPATH=src $(PYTHON) -m unittest discover

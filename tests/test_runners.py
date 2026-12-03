@@ -3,7 +3,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from macgamebridge.runners import Runner, discover_runners, select_preferred_runner
+from macwin.runners import Runner, discover_runners, select_preferred_runner
 
 
 class RunnersTest(unittest.TestCase):

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from macgamebridge.doctor import Diagnostic, diagnostics_to_json, format_diagnostics
+from macwin.doctor import Diagnostic, diagnostics_to_json, format_diagnostics
 
 
 class DoctorTest(unittest.TestCase):

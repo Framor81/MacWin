@@ -42,7 +42,7 @@ flowchart LR
     A[macwin] --> B[Sikarugir<br/>Wine + Rosetta 2] --> C[Windows Steam] --> D[Your game]
 ```
 
-MacWin finds your wrapper, checks the game is installed, builds the launch command, and logs the run. Each game's quirks live in a [JSON profile](src/macgamebridge/data/profiles), and any fix it applies can be undone.
+MacWin finds your wrapper, checks the game is installed, builds the launch command, and logs the run. Each game's quirks live in a [JSON profile](src/macwin/data/profiles), and any fix it applies can be undone.
 
 - No telemetry, and it never sees your Steam password
 - No game files, Wine, or proprietary DLLs bundled

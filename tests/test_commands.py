@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macgamebridge.commands import build_dry_run, launch_profile
-from macgamebridge.prefixes import attach_sikarugir_wrapper, create_prefix
-from macgamebridge.config import AppPaths
-from macgamebridge.profiles import GameProfile
-from macgamebridge.runners import Runner
+from macwin.commands import build_dry_run, launch_profile
+from macwin.prefixes import attach_sikarugir_wrapper, create_prefix
+from macwin.config import AppPaths
+from macwin.profiles import GameProfile
+from macwin.runners import Runner
 
 
 SAMPLE_ACF = """

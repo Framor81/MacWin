@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macgamebridge.profiles import GameProfile
-from macgamebridge.steam import (
+from macwin.profiles import GameProfile
+from macwin.steam import (
     find_steam_roots,
     format_profile_steam_statuses,
     get_app_status,
@@ -80,7 +80,7 @@ class SteamTest(unittest.TestCase):
                 for key, app_id in profile.steam_app_ids.items()
             }
 
-        from macgamebridge.steam import ProfileSteamStatus
+        from macwin.steam import ProfileSteamStatus
 
         rendered = format_profile_steam_statuses(
             "steam-main",

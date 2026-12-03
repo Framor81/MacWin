@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from macgamebridge.paths import PROFILE_DIR_ENV
-from macgamebridge.profiles import find_profile, load_profile_file, load_profiles
+from macwin.paths import PROFILE_DIR_ENV
+from macwin.profiles import find_profile, load_profile_file, load_profiles
 
 
 VALID_PROFILE = {
@@ -46,6 +47,14 @@ class ProfilesTest(unittest.TestCase):
             with patch.dict("os.environ", {PROFILE_DIR_ENV: temp_dir}):
                 profiles = load_profiles()
 
+        self.assertEqual([profile.id for profile in profiles], ["sample"])
+
+    def test_legacy_profile_dir_variable_still_works(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            (Path(temp_dir) / "sample.json").write_text(json.dumps(VALID_PROFILE), encoding="utf-8")
+            with patch.dict("os.environ", {"MACGAMEBRIDGE_PROFILE_DIR": temp_dir}, clear=False):
+                os.environ.pop(PROFILE_DIR_ENV, None)
+                profiles = load_profiles()
         self.assertEqual([profile.id for profile in profiles], ["sample"])
 
     def test_find_profile_reports_valid_options(self) -> None:

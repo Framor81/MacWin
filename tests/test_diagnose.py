@@ -1,6 +1,6 @@
 import unittest
 
-from macgamebridge.diagnose import analyze_log, format_diagnosis
+from macwin.diagnose import analyze_log, format_diagnosis
 
 D3DMETAL_LOG = r"""
 0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\d3d12.dll" at 00006FFFFB660000: builtin

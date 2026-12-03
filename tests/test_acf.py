@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macgamebridge.acf import load_app_manifest, parse_acf
+from macwin.acf import load_app_manifest, parse_acf
 
 
 SAMPLE_ACF = """

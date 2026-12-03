@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from macgamebridge.config import AppPaths
-from macgamebridge.prefixes import (
+from macwin.config import AppPaths
+from macwin.prefixes import (
     attach_sikarugir_wrapper,
     create_prefix,
     format_prefix_list,

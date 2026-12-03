@@ -1,5 +1,7 @@
 # MacWin Working Roadmap
 
+> Historical engineering notes. Some commands here (`state`, `tooling`, `checkpoints`, `steam bootstrap-plan`) were removed after 0.1.0a2; run `macwin --help` for the current ones.
+
 This is the engineering source of truth for building MacWin from scaffold to friend-testable trial app.
 
 ## Product Rules
@@ -139,7 +141,7 @@ Acceptance: app support, config, prefix, log, and cache paths are shown.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge prefix status steam-main
+PYTHONPATH=src python3 -m macwin prefix status steam-main
 ```
 
 Acceptance: missing or ready prefix is reported without crashing.
@@ -149,7 +151,7 @@ Acceptance: missing or ready prefix is reported without crashing.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge launch dry-run repentance
+PYTHONPATH=src python3 -m macwin launch dry-run repentance
 ```
 
 Acceptance: a launch command or precise blockers are shown.
@@ -161,7 +163,7 @@ Acceptance: a launch command or precise blockers are shown.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge prefix create steam-main
+PYTHONPATH=src python3 -m macwin prefix create steam-main
 ```
 
 Acceptance:
@@ -179,7 +181,7 @@ Current status: complete locally for `steam-main`.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge prefix list
+PYTHONPATH=src python3 -m macwin prefix list
 ```
 
 Acceptance:
@@ -196,9 +198,9 @@ Current status: complete locally for `steam-main`.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge fixes plan meccha-chameleon
-PYTHONPATH=src python3 -m macgamebridge fixes apply meccha-chameleon
-PYTHONPATH=src python3 -m macgamebridge launch run meccha-chameleon
+PYTHONPATH=src python3 -m macwin fixes plan meccha-chameleon
+PYTHONPATH=src python3 -m macwin fixes apply meccha-chameleon
+PYTHONPATH=src python3 -m macwin launch run meccha-chameleon
 ```
 
 Acceptance:
@@ -218,9 +220,9 @@ Current status: VC++ and app-local DXMT fixes are applied locally, the profile b
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge fixes plan repentance
-PYTHONPATH=src python3 -m macgamebridge fixes apply repentance
-PYTHONPATH=src python3 -m macgamebridge launch run repentance
+PYTHONPATH=src python3 -m macwin fixes plan repentance
+PYTHONPATH=src python3 -m macwin fixes apply repentance
+PYTHONPATH=src python3 -m macwin launch run repentance
 ```
 
 Acceptance:
@@ -237,7 +239,7 @@ Current status: fix applied locally. Steam did not produce a new Isaac crash rep
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge launch stop
+PYTHONPATH=src python3 -m macwin launch stop
 ```
 
 Acceptance:
@@ -255,7 +257,7 @@ Current status: implemented.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge steam bootstrap-plan
+PYTHONPATH=src python3 -m macwin steam bootstrap-plan
 ```
 
 Acceptance:
@@ -272,7 +274,7 @@ Current status: implemented. On this Mac, the current blocker is the missing fre
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge steam apps steam-main
+PYTHONPATH=src python3 -m macwin steam apps steam-main
 ```
 
 Acceptance:
@@ -289,7 +291,7 @@ Current status: implemented.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge doctor --json
+PYTHONPATH=src python3 -m macwin doctor --json
 ```
 
 Acceptance:
@@ -305,7 +307,7 @@ Current status: started with `doctor --json`.
 Command:
 
 ```sh
-PYTHONPATH=src python3 -m macgamebridge launch run repentance
+PYTHONPATH=src python3 -m macwin launch run repentance
 ```
 
 Acceptance:
