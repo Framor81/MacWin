@@ -81,6 +81,29 @@ def made_by_setup(app: Path) -> bool:
     return (app / MARKER).is_file()
 
 
+def clone_tree(source: Path, target: Path) -> None:
+    """Copy a folder as an APFS clone: instant and no extra disk until files change."""
+    if sys.platform == "darwin":
+        result = subprocess.run(["cp", "-c", "-R", str(source), str(target)], capture_output=True, check=False)
+        if result.returncode == 0:
+            return
+        shutil.rmtree(target, ignore_errors=True)  # partial clone; fall back to a full copy
+    shutil.copytree(source, target, symlinks=True)
+
+
+def unpack(archive_path: Path, target: Path) -> None:
+    # macOS's tar is about 2.5x faster than tarfile and refuses absolute or ".." paths.
+    if sys.platform == "darwin" and subprocess.run(
+        ["/usr/bin/tar", "-xJf", str(archive_path), "-C", str(target)], capture_output=True, check=False
+    ).returncode == 0:
+        return
+    with tarfile.open(archive_path, "r:xz") as archive:
+        try:
+            archive.extractall(target, filter="data")
+        except TypeError:  # Python before 3.12's extraction filters
+            archive.extractall(target)
+
+
 def create_wrapper(template: Path, engine: Path, app: Path, name: str) -> str:
     if app.exists():
         if made_by_setup(app) and (app / "Contents/SharedSupport/wine/bin/wine").exists():
@@ -93,13 +116,9 @@ def create_wrapper(template: Path, engine: Path, app: Path, name: str) -> str:
     partial = app.with_name(app.name + ".macwin-partial")
     if partial.exists():
         shutil.rmtree(partial)
-    shutil.copytree(template, partial, symlinks=True)
+    clone_tree(template, partial)
     support = partial / "Contents/SharedSupport"
-    with tarfile.open(engine, "r:xz") as archive:
-        try:
-            archive.extractall(support, filter="data")
-        except TypeError:  # Python before 3.12's extraction filters
-            archive.extractall(support)
+    unpack(engine, support)
     (support / "wswine.bundle").rename(support / "wine")
     update_plist(partial, {"CFBundleName": name})
     (partial / MARKER).write_text("Created by macwin setup.\n", encoding="utf-8")
