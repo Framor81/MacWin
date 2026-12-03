@@ -1,6 +1,6 @@
 [project]
 name = "macwin"
-version = "0.1.0a3"
+version = "0.1.0a4"
 description = "Free, unofficial Steam game compatibility tooling for macOS."
 readme = "README.md"
 requires-python = ">=3.10"

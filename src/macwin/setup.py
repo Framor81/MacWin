@@ -26,7 +26,7 @@ from .prefixes import (
     sikarugir_prefix_path,
     validate_prefix_id,
 )
-from .steam_session import ensure_steam_signed_in
+from .steam_session import ensure_steam_signed_in, steam_signed_in
 
 STEAM_INSTALLER_URL = "https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe"
 STEAM_PROGRAM = "/Program Files (x86)/Steam/steam.exe"
@@ -200,6 +200,11 @@ def run_setup(name: str, prefix_id: str, paths: AppPaths | None = None,
 
     record = read_prefix_record(prefix_path(prefix_id, paths))
     if record and record.wrapper_path and record.wrapper_path != app:
+        if find_windows_steam(sikarugir_prefix_path(record.wrapper_path)):
+            raise SetupError(
+                f"Already set up: prefix '{prefix_id}' uses {record.wrapper_path}, which has Windows Steam. "
+                "Launch games with `macwin launch run <game>`. To make a second wrapper, pass --name and --prefix."
+            )
         raise SetupError(f"Prefix '{prefix_id}' already uses {record.wrapper_path}. Pass another --prefix.")
     step(1, "Sikarugir files")
     template, engine = find_sikarugir_files(sikarugir_files)
@@ -216,13 +221,16 @@ def run_setup(name: str, prefix_id: str, paths: AppPaths | None = None,
 
     attach_sikarugir_wrapper(prefix_id, app, paths)
     prefix = sikarugir_prefix_path(app)
-    print("[6/6] Sign in. On first launch Steam updates itself for a few minutes, then asks you to sign in.", flush=True)
+    step(6, "Sign in")
+    if steam_signed_in(prefix):
+        print("already signed in")
+    else:
+        print("on its first launch Steam updates itself for a few minutes first.")
     blocker = ensure_steam_signed_in(
         prefix, str(app / "Contents/SharedSupport/wine/bin/wine"), find_windows_steam(prefix),
         wine_env(app), logs / f"{prefix_id}-steam.log", timeout=900,
     )
     if blocker:
         raise SetupError(f"{blocker} Then run `macwin setup` again to finish.")
-    print("Windows Steam is signed in.")
     flag = "" if prefix_id == "steam-main" else f" --prefix {prefix_id}"
     return f"Done. Install your games in Windows Steam, then run `macwin launch run <game>{flag}`."

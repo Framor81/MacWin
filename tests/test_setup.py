@@ -72,6 +72,11 @@ class SetupTests(unittest.TestCase):
         attach_sikarugir_wrapper("steam-main", other, paths)
         with self.assertRaisesRegex(setup.SetupError, "already uses"):
             setup.run_setup("Test", "steam-main", paths, self.files, self.app.parent)
+        steam = other / "Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/steam.exe"
+        steam.parent.mkdir(parents=True)
+        steam.write_bytes(b"MZ")
+        with self.assertRaisesRegex(setup.SetupError, "Already set up"):
+            setup.run_setup("Test", "steam-main", paths, self.files, self.app.parent)
 
     def test_built_prefix_is_skipped(self) -> None:
         prefix = self.app / "Contents/SharedSupport/prefix"
