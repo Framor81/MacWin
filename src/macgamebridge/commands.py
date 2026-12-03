@@ -117,29 +117,31 @@ def renderer_path(wrapper_path: Path, renderer: str) -> Path:
     return wrapper_path / "Contents/Frameworks/renderer" / renderer / "wine"
 
 
-def renderer_overrides(renderer: str) -> str:
-    if renderer == "dxmt":
-        return "d3d11,d3d10core,dxgi,winemetal=n,b"
-    if renderer == "d3dmetal":
-        return "d3d11,d3d12,dxgi,nvapi,nvapi64,nvngx,atidxx64=n,b"
-    if renderer == "dxvk":
-        return "d3d11,d3d10core=n,b"
-    return ""
-
-
 def renderer_env(wrapper_path: Path | None, renderer: str | None) -> dict[str, str]:
+    """Mirror the environment Sikarugir's own launcher sets for a renderer.
+
+    WINEDLLPATH_PREPEND puts the renderer's DLLs ahead of Wine's built-in ones.
+    Plain WINEDLLPATH is searched after them, so Wine's wined3d won instead.
+    """
     if wrapper_path is None or renderer is None:
         return {}
 
     path = renderer_path(wrapper_path, renderer)
-    overrides = renderer_overrides(renderer)
-    if not path.exists() or not overrides:
+    if not path.exists():
         return {}
 
-    return {
-        "WINEDLLPATH": str(path),
-        "WINEDLLOVERRIDES": overrides,
-    }
+    env = {"WINEDLLPATH_PREPEND": str(path)}
+    if renderer == "d3dmetal":
+        external = path.parent / "external"
+        env.update(
+            {
+                "CX_D3DMETALPATH": str(external),
+                "CX_APPLEGPTK_LIBD3DSHARED_PATH": str(external / "libd3dshared.dylib"),
+                "CX_APPLEGPT_LIBD3DSHARED_PATH": str(external / "libd3dshared.dylib"),
+                "ROSETTA_ADVERTISE_AVX": "1",
+            }
+        )
+    return env
 
 
 def renderer_dyld_path(wrapper_path: Path, renderer: str | None, fallback: Path) -> str:
@@ -416,6 +418,7 @@ def launch_profile(
     paths: AppPaths | None = None,
     runners: list[Runner] | None = None,
     detach: bool = True,
+    extra_env: dict[str, str] | None = None,
 ) -> LaunchResult:
     resolved = paths or default_app_paths()
     dry_run = build_dry_run(profile, prefix_id, resolved, runners)
@@ -443,7 +446,7 @@ def launch_profile(
     process = subprocess.Popen(
         dry_run.command.argv,
         cwd=dry_run.command.cwd,
-        env={**os.environ, **dry_run.command.env},
+        env={**os.environ, **dry_run.command.env, **(extra_env or {})},
         stdout=log_file,
         stderr=subprocess.STDOUT,
         start_new_session=detach,

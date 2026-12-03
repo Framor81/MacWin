@@ -1,11 +1,21 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 from . import __version__
 from .checkpoints import format_checkpoints
-from .commands import build_dry_run, format_dry_run, format_launch_result, format_stop_result, launch_profile, stop_prefix
+from .commands import (
+    build_dry_run,
+    format_dry_run,
+    format_launch_result,
+    format_stop_result,
+    launch_profile,
+    profile_renderer,
+    stop_prefix,
+)
 from .config import format_app_state
+from .diagnose import analyze_log, format_diagnosis, run_diagnose
 from .doctor import collect_diagnostics, diagnostics_to_json, format_diagnostics
 from .fixes import apply_fixes, format_fixes, plan_fixes, undo_fixes
 from .launch_plan import build_launch_plan, format_launch_plan
@@ -81,8 +91,6 @@ def print_prefix_list() -> None:
 
 
 def print_prefix_attach_sikarugir(prefix_id: str, wrapper_path: str | None) -> None:
-    from pathlib import Path
-
     resolved_wrapper = Path(wrapper_path).expanduser() if wrapper_path else None
     print(format_prefix_record(attach_sikarugir_wrapper(prefix_id, resolved_wrapper)))
 
@@ -103,6 +111,16 @@ def print_launch_summary(profile_id: str) -> None:
     import json
 
     print(json.dumps(summary, indent=2, sort_keys=True))
+
+
+def print_diagnose(profile_id: str, prefix_id: str, seconds: float, log: str | None) -> None:
+    profile = find_profile(profile_id)
+    if log is not None:
+        log_path = Path(log).expanduser()
+        diagnosis = analyze_log(log_path.read_text(encoding="utf-8", errors="replace"), profile_renderer(profile))
+    else:
+        diagnosis, log_path = run_diagnose(profile, prefix_id, seconds)
+    print(format_diagnosis(profile.name, diagnosis, log_path))
 
 
 def print_launch_stop(prefix_id: str) -> None:
@@ -199,6 +217,12 @@ def build_parser() -> argparse.ArgumentParser:
     stop = launch_subparsers.add_parser("stop", help="Stop Wine and Steam processes for a prefix.")
     stop.add_argument("--prefix", default=DEFAULT_PREFIX_ID, help="Prefix id to stop.")
 
+    diagnose = subparsers.add_parser("diagnose", help="Launch briefly and report which graphics layer loaded.")
+    diagnose.add_argument("profile_id", help="Profile id, for example meccha-chameleon.")
+    diagnose.add_argument("--prefix", default=DEFAULT_PREFIX_ID, help="Prefix id to use.")
+    diagnose.add_argument("--seconds", type=float, default=45, help="How long to let the game run (default 45).")
+    diagnose.add_argument("--log", help="Analyze an existing log instead of launching. Must contain +loaddll lines.")
+
     return parser
 
 
@@ -253,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         print_launch_summary(args.profile_id)
     elif args.command == "launch" and args.launch_command == "stop":
         print_launch_stop(args.prefix)
+    elif args.command == "diagnose":
+        print_diagnose(args.profile_id, args.prefix, args.seconds, args.log)
     else:
         raise SystemExit(f"Unhandled command: {args.command}")
 

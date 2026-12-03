@@ -233,8 +233,14 @@ class CommandsTest(unittest.TestCase):
         self.assertEqual(result.command.argv[2], "-d3d11")
         self.assertEqual(result.command.env["SteamAppId"], "4704690")
         self.assertEqual(result.command.env["SteamGameId"], "4704690")
-        self.assertEqual(result.command.env["WINEDLLPATH"], str(renderer))
-        self.assertEqual(result.command.env["WINEDLLOVERRIDES"], "d3d11,d3d12,dxgi,nvapi,nvapi64,nvngx,atidxx64=n,b")
+        self.assertEqual(result.command.env["WINEDLLPATH_PREPEND"], str(renderer))
+        self.assertEqual(result.command.env["CX_D3DMETALPATH"], str(renderer_external))
+        self.assertEqual(
+            result.command.env["CX_APPLEGPTK_LIBD3DSHARED_PATH"],
+            str(renderer_external / "libd3dshared.dylib"),
+        )
+        self.assertNotIn("WINEDLLPATH", result.command.env)
+        self.assertNotIn("WINEDLLOVERRIDES", result.command.env)
         self.assertIn(str(renderer_external), result.command.env["DYLD_FALLBACK_LIBRARY_PATH"])
         self.assertEqual(result.command.cwd, binary.parent)
 

@@ -8,28 +8,38 @@ Base app `250900` is installed in the Sikarugir `MacWin.app` wrapper, and the fi
 
 ## MECCHA CHAMELEON
 
-MECCHA is not a working game in this alpha. App `4704690` is installed and the VC++ 2015-2022 x64 redistributable is present in the prefix. MacWin has reversible `meccha-app-local-vcrun2022-x64` and `meccha-app-local-dxmt-renderer` fixes; both require an explicit `--fix-id`.
+**Status (2026-12-03): graphics now load; gameplay untested.**
 
-Launch MECCHA through MacWin, not Steam's Play button. The top-level Unreal bootstrapper shows a VC++ prerequisite dialog, so the profile launches `Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe` directly with `SteamAppId=4704690` and Unreal's `-d3d12` flag through Sikarugir's D3DMetal renderer:
+App `4704690` is installed with the VC++ 2015-2022 x64 runtime. The profile launches `Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe` directly with `-d3d12`, because the top-level Unreal bootstrapper shows a VC++ prerequisite dialog. The game then starts the Windows Steam client itself, which may ask you to sign in.
+
+### What was actually wrong
+
+The July runs (DXMT D3D11, D3DMetal D3D11 and D3D12) all logged `wined3d_adapter_create`, meaning **Wine's built-in graphics were used and the intended layer never loaded.** MacWin passed the renderer folder through `WINEDLLPATH` with `n,b` overrides. Wine searches `WINEDLLPATH` after its own built-in DLLs, so its own `d3d11`/`d3d12`/`dxgi` won.
+
+Sikarugir's launcher sets these instead, and MacWin now does too:
+
+- `WINEDLLPATH_PREPEND` → `renderer/<name>/wine` (searched before Wine's built-ins)
+- for D3DMetal: `CX_D3DMETALPATH` → `renderer/d3dmetal/external`, `CX_APPLEGPTK_LIBD3DSHARED_PATH` → `external/libd3dshared.dylib`, and `ROSETTA_ADVERTISE_AVX=1`
+
+With that, a 45-second run shows D3DMetal translating D3D12 command lists and compiling shaders, controller input initializing, and no wined3d fallback. Check it yourself with:
 
 ```sh
-macwin launch stop
-macwin launch run meccha-chameleon
+macwin diagnose meccha-chameleon
 ```
 
-Findings so far:
+Earlier hand-copied D3DMetal DLLs in the game folder were moved to `Chameleon/Binaries/Win64/.macwin-stray-d3dmetal-backup/`; the result above does not depend on them.
 
-- DXMT and D3DMetal D3D11 attempts logged Wine's built-in D3D11 feature-level failure.
-- Vulkan reached MoltenVK, but the game reported `Unable to launch with RHI 'Vulkan' since the project is not configured to support it.`
-- D3D12 through D3DMetal created a MoltenVK device, then the process exited without a fresh Unreal crash report.
+### Still unknown
 
-In short, the game expects a Windows graphics card with Direct3D support, and no free translation layer tried so far gives it one it accepts on Apple Silicon. Treat MECCHA as graphics-blocked on the current free Sikarugir/Wine stack. The search for a workaround is ongoing.
+- Whether the game reaches its menu and is playable (needs a Steam sign-in and a person watching).
+- Whether the DXMT and DXVK renderers load correctly the same way. Only D3DMetal was verified.
+- The Vulkan path stays rejected by the game itself: `Unable to launch with RHI 'Vulkan' since the project is not configured to support it.`
 
 ## Next
 
 - Clean-machine Isaac validation on other Macs.
 - Gatekeeper-aware runner diagnostics: detect when Wine Stable is installed but blocked by Gatekeeper and show approval steps instead of the "Apple could not verify" dialog.
 - Renderer diagnostics.
-- Keep looking for a MECCHA graphics workaround: other D3DMetal and DXMT versions, newer Wine engines, and other Unreal renderer flags.
+- Play-test MECCHA past its menu now that D3DMetal loads.
 
 The working engineering roadmap lives at [WORKING_ROADMAP.md](WORKING_ROADMAP.md).

@@ -59,8 +59,8 @@ Each profile should eventually include a runnability rating:
 
 ### MECCHA CHAMELEON
 
-- Status: `graphics-blocked`
-- Date: 2026-07-22
+- Status: `experimental` (D3DMetal loads; gameplay unverified)
+- Date: 2026-12-03
 - Runner: Sikarugir
 - Wrapper: `MacWin.app`
 - Evidence: Steam app manifest `4704690` is installed.

@@ -1,6 +1,6 @@
 {
   "id": "meccha-chameleon",
-  "name": "MECCHA CHAMELEON (experimental, graphics-blocked)",
+  "name": "MECCHA CHAMELEON (experimental)",
   "steam_app_ids": {
     "game": 4704690
   },
@@ -23,8 +23,8 @@
     }
   ],
   "runtime_status": {
-    "rating": "graphics-blocked",
-    "tested_on": "2026-07-22",
+    "rating": "experimental",
+    "tested_on": "2026-12-03",
     "runner": "sikarugir",
     "wrapper": "MacWin.app",
     "notes": [
@@ -33,7 +33,8 @@
       "MacWin applied meccha-app-local-vcrun2022-x64 after the game still showed a VC++ runtime dialog.",
       "DXMT and D3DMetal D3D11 attempts still logged Wine's built-in D3D11 feature-level failure.",
       "Vulkan launch reached MoltenVK but failed with: Unable to launch with RHI 'Vulkan' since the project is not configured to support it.",
-      "D3D12 through D3DMetal created a MoltenVK device, then the process exited without a new Unreal crash report."
+      "D3D12 through D3DMetal created a MoltenVK device, then the process exited without a new Unreal crash report.",
+      "2026-12-03: the earlier failures used Wine's wined3d fallback because MacWin set WINEDLLPATH instead of WINEDLLPATH_PREPEND. With Sikarugir's launcher environment, D3DMetal loads and renders D3D12; gameplay is unverified."
     ]
   },
   "risk_notes": [

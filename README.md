@@ -17,7 +17,7 @@ MacWin is a small CLI that launches your Windows Steam games through the free [S
 | Game | Status |
 | --- | --- |
 | The Binding of Isaac: Repentance | ✅ Launches (tested on an M4 Mac) |
-| MECCHA CHAMELEON | ❌ Needs a Direct3D graphics card; [workaround in progress](docs/trial-log.md) |
+| MECCHA CHAMELEON | 🧪 Graphics now load through D3DMetal; gameplay not yet tested ([trial log](docs/trial-log.md)) |
 
 Early alpha. Tried it? [Report your result](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
 
