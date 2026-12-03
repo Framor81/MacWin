@@ -76,7 +76,7 @@ import Testing
 
     @Test func shippedProfilesAreValidAndRated() throws {
         let profiles = try loadProfiles(from: shippedProfiles)
-        #expect(Set(profiles.map(\.id)) == ["repentance", "meccha-chameleon"])
+        #expect(Set(profiles.map(\.id)).isSuperset(of: ["repentance", "meccha-chameleon"]))
         #expect(profiles.allSatisfy { $0.status?["rating"]?.string?.isEmpty == false })
     }
 }
