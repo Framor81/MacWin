@@ -8,7 +8,7 @@ let accent = Color(red: 0.42, green: 0.45, blue: 1.0)
 
 enum Page: String, CaseIterable, Identifiable {
     case library = "Library", setup = "Setup", about = "About"
-    var id: String { rawValue }
+    var id: Self { self }  // List selection matches rows by id, so it must be the Page itself
     var icon: String { ["Library": "square.grid.2x2.fill", "Setup": "checklist", "About": "info.circle"][rawValue]! }
 }
 

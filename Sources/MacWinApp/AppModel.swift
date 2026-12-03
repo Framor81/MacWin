@@ -180,6 +180,7 @@ struct LibraryItem: Identifiable, Equatable {
     func play(_ game: GameProfile) {
         busy.insert(game.id)
         status[game.id] = steam == .signedIn ? "Starting…" : "Opening Steam. Sign in there to continue…"
+        if steam != .signedIn { bringSteamForward(after: 4) }
         let prefixID = self.prefixID, paths = self.paths
         work {
             try signIn(prefixID: prefixID, paths: paths, timeout: 600)
@@ -206,7 +207,20 @@ struct LibraryItem: Identifiable, Equatable {
 
     func openSteamWindow() {
         let prefixID = self.prefixID, paths = self.paths
-        work { try openSteam(prefixID: prefixID, paths: paths, url: nil) } done: { _ in }
+        work { try openSteam(prefixID: prefixID, paths: paths, url: "steam://open/main") } done: { ok in
+            if ok { self.bringSteamForward(after: 1.5) }
+        }
+    }
+
+    /// Wine's windows belong to separate background processes; bring this wrapper's to the front.
+    func bringSteamForward(after delay: TimeInterval) {
+        guard let app = try? wrapper(prefixID: prefixID, paths: paths).app else { return }
+        let wine = (app / "Contents/SharedSupport/wine").path
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            for running in NSWorkspace.shared.runningApplications where running.executableURL?.path.hasPrefix(wine) == true {
+                running.activate()
+            }
+        }
     }
 
     func stopEverything() {
