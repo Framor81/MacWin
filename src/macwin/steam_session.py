@@ -29,11 +29,20 @@ def last_login_state(text: str, since: datetime | None = None) -> str | None:
 
 
 def steam_running(prefix: Path) -> bool:
-    result = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True, check=False)
-    unix_path = str(prefix / "drive_c/Program Files (x86)/Steam/steam.exe")
-    return any(
-        unix_path in line or "\\Steam\\steam.exe" in line for line in result.stdout.splitlines()
-    )
+    """True if this prefix's steam.exe is running, not another wrapper's."""
+    steam_dir = str(prefix / "drive_c/Program Files (x86)/Steam") + "/"
+    result = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, check=False)
+    for line in result.stdout.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if steam_dir.lower() + "steam.exe" in command.lower():
+            return True
+        # After updating itself Steam restarts under its Windows path, which every
+        # wrapper shares; the files it has open show which prefix it belongs to.
+        if "\\steam\\steam.exe" in command.lower():
+            files = subprocess.run(["lsof", "-Fn", "-p", pid], capture_output=True, text=True, check=False)
+            if steam_dir in files.stdout:
+                return True
+    return False
 
 
 def steam_signed_in(prefix: Path, since: datetime | None = None) -> bool:

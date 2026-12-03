@@ -29,6 +29,7 @@ from .prefixes import (
     list_prefix_records,
 )
 from .profiles import find_profile, load_profiles
+from .setup import run_setup
 from .steam import format_profile_steam_statuses, get_profile_steam_statuses
 
 
@@ -110,6 +111,10 @@ def cmd_fixes_undo(args: argparse.Namespace) -> None:
     print(undo_fixes(find_profile(args.profile_id), args.prefix, fix_id=args.fix_id))
 
 
+def cmd_setup(args: argparse.Namespace) -> None:
+    print(run_setup(args.name, args.prefix))
+
+
 def add_command(subparsers, name: str, handler, help_text: str, *, game: bool = False, prefix: bool = False):
     parser = subparsers.add_parser(name, help=help_text)
     parser.set_defaults(handler=handler)
@@ -125,6 +130,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"MacWin {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    setup = add_command(
+        commands, "setup", cmd_setup, "Create a Sikarugir wrapper with Windows Steam and sign in.", prefix=True
+    )
+    setup.add_argument("--name", default="MacWin Steam", help='Wrapper name (default "MacWin Steam").')
     add_command(commands, "list", cmd_list, "List supported games.")
     add_command(commands, "doctor", cmd_doctor, "Check this Mac's prerequisites.").add_argument(
         "--json", action="store_true", help="Print machine-readable JSON."

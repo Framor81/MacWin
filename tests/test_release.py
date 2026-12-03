@@ -25,7 +25,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_every_command_has_a_handler(self) -> None:
         commands = [
-            ["list"], ["doctor"], ["profile", "repentance"], ["steam", "apps"],
+            ["setup"], ["list"], ["doctor"], ["profile", "repentance"], ["steam", "apps"],
             ["launch", "run", "repentance"], ["launch", "dry-run", "repentance"],
             ["launch", "summary", "repentance"], ["launch", "stop"], ["diagnose", "repentance"],
             ["fixes", "plan", "repentance"], ["fixes", "undo", "repentance"],

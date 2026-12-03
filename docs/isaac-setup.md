@@ -1,6 +1,6 @@
-# Isaac Setup
+# Setup
 
-Get The Binding of Isaac: Repentance running on an Apple Silicon Mac. You need a Steam account that owns Rebirth and the Repentance DLC. Takes about 15 minutes, once.
+Get Windows Steam running on an Apple Silicon Mac, then play The Binding of Isaac: Repentance. Takes about 5 minutes, once.
 
 ## 1. Install the tools
 
@@ -14,31 +14,25 @@ brew install --cask Sikarugir-App/sikarugir/sikarugir
 softwareupdate --install-rosetta --agree-to-license
 ```
 
-## 2. Create a wrapper with Windows Steam
+Open **Sikarugir Creator** once and let it download a template and a Wine engine. You don't need to create a wrapper in it.
 
-1. Open **Sikarugir Creator**, download a template, pick a Wine engine, and create a wrapper named `MacWin` in `~/Applications/Sikarugir`.
-2. Download [Windows Steam from Valve](https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe).
-3. In the wrapper's configuration, choose **Install Software → Choose Setup Executable** and pick `SteamSetup.exe`. Keep the default install folder.
-4. Set the wrapper's Windows app to `C:\Program Files (x86)\Steam\steam.exe`.
-5. Open the wrapper, sign in to Steam, and install The Binding of Isaac: Rebirth with your DLC. Use Steam's default library folder.
-
-Start from a fresh wrapper with the engine's default settings.
-
-## 3. Attach and launch
+## 2. Set up Windows Steam
 
 ```sh
-macwin prefix attach-sikarugir steam-main --wrapper "$HOME/Applications/Sikarugir/MacWin.app"
+macwin setup
 ```
 
-```sh
-macwin doctor
-```
+This creates `~/Applications/Sikarugir/MacWin Steam.app`, downloads Steam's installer from Valve, installs Windows Steam in the wrapper and opens it. Steam updates itself for a few minutes, then asks you to sign in. Setup finishes once you're signed in. If anything fails, run it again: finished steps are skipped.
+
+Already made a wrapper with Windows Steam by hand? Attach it instead: `macwin prefix attach-sikarugir --wrapper "$HOME/Applications/Sikarugir/MacWin.app"`.
+
+## 3. Install and launch
+
+In Windows Steam, install The Binding of Isaac: Rebirth with your DLC in the default library folder. Then:
 
 ```sh
 macwin launch run repentance
 ```
-
-Use your own `.app` path if you named the wrapper differently. Attaching only records the path; nothing is copied.
 
 ## If something goes wrong
 

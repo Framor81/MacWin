@@ -27,13 +27,14 @@ Early alpha. Tried it? [Report your result](https://github.com/Framor81/MacWin/i
 pipx install https://github.com/Framor81/MacWin/releases/download/v0.1.0a3/macwin-0.1.0a3-py3-none-any.whl
 ```
 
-Set up Sikarugir and Windows Steam once with the [setup guide](docs/isaac-setup.md), then:
+Install [Sikarugir](https://github.com/Sikarugir-App/Sikarugir) and open Sikarugir Creator once so it downloads its template and engine. Then:
 
 ```sh
-macwin prefix attach-sikarugir steam-main --wrapper "$HOME/Applications/Sikarugir/MacWin.app"
-macwin doctor
-macwin launch run repentance
+macwin setup                  # wrapper + Windows Steam, about 4 minutes; sign in when Steam asks
+macwin launch run repentance  # after installing the game in Steam
 ```
+
+Details and troubleshooting: [setup guide](docs/isaac-setup.md).
 
 ## How it works
 
@@ -44,7 +45,8 @@ flowchart LR
 
 MacWin finds your wrapper, checks the game is installed, builds the launch command, and logs the run. Each game's quirks live in a [JSON profile](src/macwin/data/profiles), and any fix it applies can be undone.
 
-- No telemetry, and it never sees your Steam password
+- No telemetry, and it never sees your Steam password: you sign in in Steam's own window
+- Its only download is Steam's installer, from Valve, when you run `macwin setup`
 - No game files, Wine, or proprietary DLLs bundled
 - Zero dependencies: plain standard-library Python
 
