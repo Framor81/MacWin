@@ -26,7 +26,7 @@ Tested on an Apple M4 Mac. Every other game in your Windows Steam library shows 
 
 ## Get started
 
-1. [Download MacWin](https://github.com/Framor81/MacWin/releases/latest) (under 1 MB), unzip it and drag it to Applications.
+1. [Download MacWin](https://github.com/Framor81/MacWin/releases/latest) (about 1 MB), unzip it and drag it to Applications.
 2. Open it. MacWin isn't notarized yet, so macOS asks once: click **Done**, then **System Settings → Privacy & Security → Open Anyway**.
 3. In **Setup**, install [Sikarugir](https://github.com/Sikarugir-App/Sikarugir/releases) and open it once, then click **Set Up**. About a minute later Windows Steam opens; it updates itself, then asks you to sign in.
 4. Install your games in Windows Steam and click **Play** in MacWin's **Library**.
@@ -43,7 +43,7 @@ flowchart LR
 Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game needs no coding and no file editing: pick its settings in **Game Settings** and share them in one click. See [Add a game](docs/add-a-game.md).
 
 - **Private:** no accounts or telemetry. You sign in in Steam's own window, so MacWin never sees your password. Its only download is Steam's installer, from Valve.
-- **Small:** a 2 MB native app. Wrappers are cloned rather than copied, so they take less disk.
+- **Small:** a 3 MB native app. Wrappers are cloned rather than copied, so they take less disk.
 - **Clean:** ships no game files, Wine builds or proprietary DLLs.
 
 Prefer Terminal? The app includes the `macwin` command:
@@ -55,7 +55,7 @@ macwin list
 
 ## Links
 
-[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.2.md)
+[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.3.md)
 
 ## Legal
 
