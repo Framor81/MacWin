@@ -56,7 +56,7 @@ macwin list
 
 ## Links
 
-[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.3.md)
+[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.4.md)
 
 ## Legal
 
