@@ -58,7 +58,9 @@ struct LibraryItem: Identifiable, Equatable {
     var rating: Rating { tested ? Rating(profile) : .untested }
 
     static func == (a: LibraryItem, b: LibraryItem) -> Bool {
+        // Compare the whole profile too, so an edited profile shows up without a restart.
         a.id == b.id && a.installed == b.installed && a.cover == b.cover && a.installDir == b.installDir && a.hero == b.hero && a.logo == b.logo
+            && a.profile.toJSON() == b.profile.toJSON()
     }
 }
 
@@ -88,6 +90,7 @@ struct LibraryItem: Identifiable, Equatable {
     var setupLines: [String] = []
     var error: String?
     var fixesGame: GameProfile?
+    var profileProblems: [ProfileProblem] = []
 
     private var refreshing = false
     private var timer: Timer?
@@ -122,7 +125,8 @@ struct LibraryItem: Identifiable, Equatable {
             if let prefix, ready {
                 steam = !steamRunning(prefix.path) ? .closed : steamSignedIn(prefix.path) ? .signedIn : .waitingForSignIn
             }
-            let library = ready ? self.loadLibrary(prefix!.path) : ((try? loadProfiles()) ?? []).map {
+            let problems = loadAllProfiles().problems
+            let library = ready ? self.loadLibrary(prefix!.path) : loadProfiles().map {
                 LibraryItem(profile: $0, tested: true, installed: false)
             }
             var running: [String: [Int32]] = [:]
@@ -142,6 +146,7 @@ struct LibraryItem: Identifiable, Equatable {
                 self.steam = steam
                 if self.library != library { self.library = library }
                 self.running = running
+                if self.profileProblems != problems { self.profileProblems = problems }
                 for id in running.keys { self.launching[id] = nil; self.status[id] = nil }
                 for (id, started) in self.launching where Date().timeIntervalSince(started) > 120 {
                     self.launching[id] = nil
@@ -154,7 +159,7 @@ struct LibraryItem: Identifiable, Equatable {
     }
 
     private func loadLibrary(_ prefix: URL) -> [LibraryItem] {
-        let profiles = (try? loadProfiles()) ?? []
+        let profiles = loadProfiles()
         let profiled = Set(profiles.map(\.primaryAppID))
         func item(_ profile: GameProfile, tested: Bool) -> LibraryItem {
             let id = profile.primaryAppID
@@ -288,6 +293,12 @@ struct LibraryItem: Identifiable, Equatable {
     }
 
     func open(_ link: String) { NSWorkspace.shared.open(URL(string: link)!) }
+
+    func openProfilesFolder() {
+        let dir = userProfileDir(paths)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(dir)
+    }
 
     func showLogs() {
         try? FileManager.default.createDirectory(at: paths.logs, withIntermediateDirectories: true)

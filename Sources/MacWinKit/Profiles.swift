@@ -51,7 +51,12 @@ public struct GameProfile {
 }
 
 public func loadProfileFile(_ url: URL) throws -> GameProfile {
-    let data = try JSONValue.parse(Data(contentsOf: url))
+    let data: JSONValue
+    do {
+        data = try JSONValue.parse(Data(contentsOf: url))
+    } catch {
+        throw MacWinError("\(url.path): this isn't valid JSON (\(error)). Check for a missing comma, quote or bracket.")
+    }
     try validateProfileData(data, url.path)
     let platform = data["platform_status"]!
     let compatibility = data["compatibility"]!
@@ -71,13 +76,44 @@ public func loadProfileFile(_ url: URL) throws -> GameProfile {
     )
 }
 
-public func loadProfiles(from directory: URL = profileDir()) throws -> [GameProfile] {
+/// Load every profile in one folder, stopping at the first invalid file (used for the built-in set and tests).
+public func loadProfiles(from directory: URL) throws -> [GameProfile] {
     guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [] }
     return try names.filter { $0.hasSuffix(".json") }.sorted().map { try loadProfileFile(directory / $0) }
 }
 
+/// Where your own profiles go: ~/Library/Application Support/MacWin/profiles.
+public func userProfileDir(_ paths: AppPaths = AppPaths()) -> URL { paths.appSupport / "profiles" }
+
+public struct ProfileProblem: Equatable {
+    public let file: String
+    public let message: String
+}
+
+/// The built-in profiles plus your own. A profile of yours with the same id replaces the built-in one.
+/// A file that can't be loaded is skipped and reported, so one typo never hides the other games.
+public func loadAllProfiles(builtIn: URL = profileDir(), user: URL? = userProfileDir()) -> (profiles: [GameProfile], problems: [ProfileProblem]) {
+    var byID: [String: GameProfile] = [:]
+    var problems: [ProfileProblem] = []
+    for dir in [builtIn] + (user.map { [$0] } ?? []) {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
+        for name in names {
+            do {
+                let profile = try loadProfileFile(dir / name)
+                byID[profile.id] = profile
+            } catch {
+                problems.append(ProfileProblem(file: name, message: "\(error)".replacingOccurrences(of: (dir / name).path + ": ", with: "")))
+            }
+        }
+    }
+    return (byID.values.sorted { $0.id < $1.id }, problems)
+}
+
+/// Every profile that loads; problems are skipped (see loadAllProfiles to report them).
+public func loadProfiles() -> [GameProfile] { loadAllProfiles().profiles }
+
 public func findProfile(_ id: String) throws -> GameProfile {
-    let profiles = try loadProfiles()
+    let profiles = loadProfiles()
     if let profile = profiles.first(where: { $0.id == id }) { return profile }
     let valid = profiles.isEmpty ? "none" : profiles.map(\.id).joined(separator: ", ")
     throw MacWinError("Unknown profile '\(id)'. Valid profiles: \(valid)")

@@ -31,6 +31,19 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     if let game = model.selected { Hero(model: model, item: game) }
                     VStack(alignment: .leading, spacing: 14) {
+                        ForEach(model.profileProblems, id: \.file) { problem in
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Couldn't load \(problem.file)").fontWeight(.semibold)
+                                    Text(problem.message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                                }
+                                Spacer()
+                                Button("Open Folder") { model.openProfilesFolder() }
+                            }
+                            .padding(12)
+                            .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                        }
                         HStack(alignment: .firstTextBaseline) {
                             Text("Your games").font(.title3.weight(.semibold))
                             Text("\(model.library.filter(\.installed).count) installed").foregroundStyle(.secondary)

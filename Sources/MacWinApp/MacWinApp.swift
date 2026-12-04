@@ -30,6 +30,9 @@ struct MacWinApp: App {
                 Button("Use Existing Wrapper…") { model.useExistingWrapper() }
             }
             CommandGroup(replacing: .help) {
+                Button("How to Add a Game…") { model.open(repoURL + "/blob/main/docs/add-a-game.md") }
+                Button("Open My Profiles Folder") { model.openProfilesFolder() }
+                Divider()
                 Button("Show Logs in Finder") { model.showLogs() }
                 Button("Report a Result…") { model.open(reportURL) }
                 Button("MacWin on GitHub") { model.open(repoURL) }

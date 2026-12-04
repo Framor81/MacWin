@@ -20,6 +20,7 @@ usage: macwin <command> [options]
   prefix attach-sikarugir [ID] [--wrapper APP] | status [ID] | list | create [ID] [--runner R]
   steam apps [ID]                        Show which supported games are installed.
   profile GAME                           Print a game's profile as JSON.
+  profile check FILE                     Check a profile you wrote and explain any mistake.
 """
 
 struct Arguments {
@@ -78,13 +79,23 @@ func command(_ argv: [String]) throws {
         }
         print(done)
     case ("list", _):
-        for profile in try loadProfiles() {
+        let all = loadAllProfiles()
+        for problem in all.problems { FileHandle.standardError.write(Data("Skipped \(problem.file): \(problem.message)\n".utf8)) }
+        for profile in all.profiles {
             print("\(profile.id): \(profile.name) (\(profile.steamAppIDs.map { "\($0.0): \($0.1)" }.joined(separator: ", ")))")
         }
     case ("doctor", _):
         let a = try Arguments(rest, valued: [], flags: ["--json"])
         let diagnostics = collectDiagnostics()
         print(a.flags.contains("--json") ? diagnosticsJSON(diagnostics) : formatDiagnostics(diagnostics))
+    case ("profile", "check"):
+        let a = try args()
+        guard a.positional.count == 1 else { throw UsageError("expected a profile file, for example: macwin profile check my-game.json") }
+        let url = URL(fileURLWithPath: (a.positional[0] as NSString).expandingTildeInPath)
+        let profile = try loadProfileFile(url)
+        let launch = profile.defaultExecutable.map { "starts \($0) directly" } ?? "starts through Steam"
+        print("✓ \(url.lastPathComponent) is valid: \(profile.name) (Steam app \(profile.primaryAppID)), \(launch), renderer: \(profile.renderer ?? "Wine's default").")
+        print("Put it in \(userProfileDir().path) to try it in MacWin.")
     case ("profile", _):
         print(try Arguments(rest, valued: [], flags: []).game().toJSON())
     case ("launch", "run"):

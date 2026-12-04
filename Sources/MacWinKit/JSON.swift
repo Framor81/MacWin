@@ -139,7 +139,12 @@ struct JSONParser {
     let bytes: [UInt8]
     var index = 0
 
-    func error(_ what: String) -> MacWinError { MacWinError("Invalid JSON at byte \(index): \(what)") }
+    func error(_ what: String) -> MacWinError {
+        let before = bytes[..<min(index, bytes.count)]
+        let line = before.filter { $0 == 0x0A }.count + 1
+        let column = index - (before.lastIndex(of: 0x0A).map { $0 + 1 } ?? 0) + 1
+        return MacWinError("line \(line), column \(column): \(what)")
+    }
 
     mutating func skipSpace() {
         while index < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[index]) { index += 1 }

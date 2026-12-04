@@ -74,6 +74,19 @@ import Testing
         }
     }
 
+    @Test func yourProfilesMergeWithBuiltInOnes() {
+        let builtIn = TempDir(), user = TempDir()
+        builtIn.write("sample.json", valid)
+        user.write("mine.json", valid.replacingOccurrences(of: #""id": "sample""#, with: #""id": "mine""#))
+        user.write("override.json", valid.replacingOccurrences(of: "Sample Game", with: "Sample Game, my settings"))
+        user.write("broken.json", "{ \"id\": \"oops\", ")
+        let all = loadAllProfiles(builtIn: builtIn.url, user: user.url)
+        #expect(all.profiles.map(\.id) == ["mine", "sample"])
+        #expect(all.profiles.first { $0.id == "sample" }?.name == "Sample Game, my settings")
+        #expect(all.problems.map(\.file) == ["broken.json"])
+        #expect(all.problems[0].message.contains("isn't valid JSON"))
+    }
+
     @Test func shippedProfilesAreValidAndRated() throws {
         let profiles = try loadProfiles(from: shippedProfiles)
         #expect(Set(profiles.map(\.id)).isSuperset(of: ["repentance", "meccha-chameleon"]))
