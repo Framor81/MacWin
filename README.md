@@ -21,6 +21,7 @@ MacWin sets up the real Windows Steam client on your Mac with the free [Sikarugi
 | PEAK | ✅ Plays, co-op voice chat included |
 | Raft | ✅ Plays in fullscreen, co-op voice chat included |
 | Phasmophobia | ✅ Plays, ghost voice recognition included |
+| Lethal Company | ✅ Plays |
 
 Tested on an Apple M4 Mac. Every other game in your Windows Steam library shows up too, marked **Untested**. Tried one? [Report your result](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
 
