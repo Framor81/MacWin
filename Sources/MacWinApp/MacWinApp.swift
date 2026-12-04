@@ -23,6 +23,11 @@ struct MacWinApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandMenu("Game") {
+                Button("Game Settings…") { model.settingsItem = model.selected }
+                    .keyboardShortcut("i", modifiers: .command)
+                    .disabled(model.selected?.installed != true)
+            }
             CommandMenu("Steam") {
                 Button("Open Windows Steam") { model.openSteamWindow() }.disabled(!model.steamReady)
                 Button("Stop Everything") { model.stopEverything() }.keyboardShortcut(".", modifiers: .command)
@@ -66,6 +71,9 @@ struct RootView: View {
             Button("Show Logs") { model.showLogs(); model.error = nil }
         } message: {
             Text(model.error ?? "")
+        }
+        .sheet(item: Binding(get: { model.settingsItem }, set: { model.settingsItem = $0 })) { item in
+            GameSettingsSheet(model: model, item: item)
         }
         .sheet(item: Binding(get: { model.fixesGame.map(FixesSheet.Item.init) }, set: { model.fixesGame = $0?.profile })) { item in
             FixesSheet(profile: item.profile, prefixID: model.prefixID)

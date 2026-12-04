@@ -1,12 +1,12 @@
 name: Game profile
-description: Propose settings that make a game work, so MacWin can mark it supported.
+description: Share how a game runs in MacWin, working or not. Game Settings → Share… fills this in.
 title: "[Profile] <game name>"
 labels: [game-profile]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for adding a game! [Add a game](https://github.com/Framor81/MacWin/blob/main/docs/add-a-game.md) shows how to write and test a profile in about 15 minutes. Paste it below, or just describe what worked and someone will turn it into a profile. Only share games you own.
+        Thanks for adding a game! If you came from MacWin's **Game Settings → Share…**, everything is filled in: add how long you played under "How you tested it" and create the issue. "Doesn't work" reports help too. [Add a game](https://github.com/Framor81/MacWin/blob/main/docs/add-a-game.md) shows the steps. Only share games you own.
   - type: input
     id: game
     attributes:
@@ -16,20 +16,20 @@ body:
   - type: textarea
     id: profile
     attributes:
-      label: Your profile (optional)
-      description: Paste the contents of your my-game.json.
+      label: Profile (optional)
+      description: Filled in by MacWin. You don't need to read or change it.
       render: json
   - type: textarea
     id: settings
     attributes:
-      label: What made it work
-      description: Renderer (D3DMetal, DXMT, DXVK), launch options, executable, environment variables, file changes.
+      label: Settings you used
+      description: How the game was started, the graphics option and any launch options. If it didn't work, what you tried.
     validations:
       required: true
   - type: textarea
     id: tested
     attributes:
       label: How you tested it
-      description: Your Mac and macOS version, and how far you played.
+      description: Your Mac and macOS version, and how long you played.
     validations:
       required: true

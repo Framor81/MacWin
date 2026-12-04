@@ -93,6 +93,7 @@ struct LibraryItem: Identifiable, Equatable {
     var error: String?
     var fixesGame: GameProfile?
     var profileProblems: [ProfileProblem] = []
+    var settingsItem: LibraryItem?  // the game whose Game Settings sheet is open
 
     private var refreshing = false
     private var timer: Timer?
@@ -295,6 +296,29 @@ struct LibraryItem: Identifiable, Equatable {
     }
 
     func open(_ link: String) { NSWorkspace.shared.open(URL(string: link)!) }
+
+    /// The programs in a game's folder, best guess first.
+    func programs(for game: GameProfile) -> [String] {
+        guard let prefix = try? prefixStatus(prefixID, paths).path,
+              let dir = try? appStatus(prefix: prefix, appID: game.primaryAppID).installDir else { return [] }
+        return findPrograms(in: dir)
+    }
+
+    func hasOwnSettings(_ id: String) -> Bool { (userProfileDir(paths) / "\(id).json").exists }
+
+    /// Save Game Settings as a profile in your profiles folder, and optionally start the game.
+    func saveSettings(_ draft: ProfileDraft, play: Bool) throws {
+        let url = try draft.save(to: userProfileDir(paths))
+        let profile = try loadProfileFile(url)
+        selection = profile.id
+        refresh()
+        if play { self.play(profile) }
+    }
+
+    func resetSettings(_ id: String) {
+        try? FileManager.default.removeItem(at: userProfileDir(paths) / "\(id).json")
+        refresh()
+    }
 
     func openProfilesFolder() {
         let dir = userProfileDir(paths)

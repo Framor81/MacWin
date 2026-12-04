@@ -15,7 +15,7 @@ func machine() -> String {
     return withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
 }
 
-func macOSVersion() -> String {
+public func macOSVersion() -> String {
     let plist = URL(fileURLWithPath: "/System/Library/CoreServices/SystemVersion.plist")
     guard let data = try? Data(contentsOf: plist),
           let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return "unknown" }

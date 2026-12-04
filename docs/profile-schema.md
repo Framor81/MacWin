@@ -1,10 +1,39 @@
 # Profile Schema
 
-Every field a game profile can use. **New to this? Start with the step-by-step [Add a game](add-a-game.md) guide.**
+Every field a game profile can use. **Most people never need this:** MacWin's **Game Settings** writes a valid profile for you; see [Add a game](add-a-game.md). This page is for fixes and for writing a profile by hand.
 
 Built-in profiles live in [`profiles/`](../profiles) and ship inside the app. Your own go in `~/Library/Application Support/MacWin/profiles` (**Help → Open My Profiles Folder**); MacWin loads them within seconds, and one with the same `id` as a built-in profile replaces it. Check a file with `macwin profile check my-game.json`.
 
 Full example: [meccha-chameleon.json](../profiles/meccha-chameleon.json).
+
+## Writing a profile by hand
+
+The easy way is to save a game in **Game Settings** and then open its file from **Help → Open My Profiles Folder**. To start from nothing, use a plain-text editor (in TextEdit: **Format → Make Plain Text**, and turn off **Edit → Substitutions → Smart Quotes**) and save the file as `<id>.json`:
+
+```json
+{
+  "id": "lethal-company",
+  "name": "Lethal Company",
+  "steam_app_ids": { "game": 1966720 },
+  "platform_status": { "native_macos": false, "listed_windows_requirement": "Windows 10 64-bit" },
+  "compatibility": { "preferred_backend": "sikarugir", "graphics": ["d3dmetal"] },
+  "status": { "rating": "experimental", "tested_on": "2026-12-03", "hardware": "Apple M4" },
+  "risk_notes": [],
+  "launch": {
+    "steam_required": true,
+    "default_executable": "Lethal Company.exe",
+    "arguments": ["-force-d3d11"],
+    "renderer": "d3dmetal"
+  }
+}
+```
+
+- `id`: lowercase letters, numbers and hyphens, and the same as the file name.
+- The app ID is the number in the game's Steam store link, written without quotes.
+- `default_executable` is the program's path inside the game folder, exactly, `.exe` included. Leave it out to start the game through Steam.
+- Use straight quotes, and a comma after every item except the last in each `{ }` or `[ ]`.
+
+If something is wrong, MacWin shows "Couldn't load …" at the top of the Library, with the line and the fix.
 
 ## Required
 

@@ -40,7 +40,7 @@ flowchart LR
     A[MacWin] --> B[Sikarugir<br/>Wine + Rosetta 2] --> C[Windows Steam] --> D[Your game]
 ```
 
-Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game takes one profile file and no coding: see [Add a game](docs/add-a-game.md).
+Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game needs no coding and no file editing: pick its settings in **Game Settings** and share them in one click. See [Add a game](docs/add-a-game.md).
 
 - **Private:** no accounts or telemetry. You sign in in Steam's own window, so MacWin never sees your password. Its only download is Steam's installer, from Valve.
 - **Small:** a 2 MB native app. Wrappers are cloned rather than copied, so they take less disk.

@@ -2,7 +2,7 @@
 
 New here? The easiest ways to help:
 
-- **Add a game you own:** [Add a game](docs/add-a-game.md) walks you through it in about 15 minutes, no coding.
+- **Add a game you own:** [Add a game](docs/add-a-game.md) walks you through it in a few minutes, with no coding or file editing.
 - **Test a game you own** and [file a compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
 - **Pick up a [good first issue](https://github.com/Framor81/MacWin/issues?q=is%3Aopen+label%3A%22good+first+issue%22).**
 - **Ask or share in [Discussions](https://github.com/Framor81/MacWin/discussions).**
@@ -29,7 +29,7 @@ make run          # build and open the app
 
 ## Adding a game
 
-Adding a game means writing one small JSON profile; no coding is needed. Follow [Add a game](docs/add-a-game.md), step by step, then share it as an issue or a pull request. Every field is in the [profile reference](docs/profile-schema.md).
+Adding a game needs no coding: choose its settings in MacWin's **Game Settings**, then click **Share…** to send them as a prefilled issue. Follow [Add a game](docs/add-a-game.md). Every field is in the [profile reference](docs/profile-schema.md).
 
 ## Rules
 

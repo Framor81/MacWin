@@ -138,7 +138,10 @@ struct Hero: View {
                         } else if let note = item.profile.notes.first {
                             Text(note).font(.callout).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
                         } else if !item.tested {
-                            Text("No MacWin profile yet. Steam starts it with default settings.").font(.callout).foregroundStyle(.white.opacity(0.7))
+                            Button { model.settingsItem = item } label: {
+                                Text("Not tested yet. Doesn't run well? **Game Settings…**").font(.callout).foregroundStyle(.white.opacity(0.85))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -203,6 +206,7 @@ struct GameMenu: View {
         } else {
             Button("Install in Steam") { model.install(item.profile) }
         }
+        if item.installed { Button("Game Settings…") { model.settingsItem = item } }
         if !item.profile.fixes.isEmpty { Button("Fixes…") { model.fixesGame = item.profile } }
         Divider()
         Button("Stop Everything") { model.stopEverything() }
