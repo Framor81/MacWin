@@ -93,6 +93,10 @@ func command(_ argv: [String]) throws {
         guard a.positional.count == 1 else { throw UsageError("expected a profile file, for example: macwin profile check my-game.json") }
         let url = URL(fileURLWithPath: (a.positional[0] as NSString).expandingTildeInPath)
         let profile = try loadProfileFile(url)
+        let expected = url.deletingPathExtension().lastPathComponent
+        if profile.id != expected {
+            throw MacWinError("\(url.lastPathComponent): the id \"\(profile.id)\" should match the file name. Rename the file to \(profile.id).json, or set the id to \"\(expected)\".")
+        }
         let launch = profile.defaultExecutable.map { "starts \($0) directly" } ?? "starts through Steam"
         print("✓ \(url.lastPathComponent) is valid: \(profile.name) (Steam app \(profile.primaryAppID)), \(launch), renderer: \(profile.renderer ?? "Wine's default").")
         print("Put it in \(userProfileDir().path) to try it in MacWin.")

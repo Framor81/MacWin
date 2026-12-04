@@ -18,8 +18,7 @@
     "hardware": "Apple M4"
   },
   "risk_notes": [
-    "Ghost voice recognition runs in the game's own offline recognizer (Recognissimo, Vosk models), so it needs only microphone access.",
-    "Co-op and voice chat run through Steam."
+    "Set Options → Other → Voice Recognition to Vosk so the ghost can hear you."
   ],
   "launch": {
     "steam_required": true,

@@ -17,10 +17,7 @@
     "tested_on": "2026-12-03",
     "hardware": "Apple M4"
   },
-  "risk_notes": [
-    "Online multiplayer and Steam networking may need additional testing.",
-    "Anti-cheat or third-party services, if added later, could block compatibility-layer launches."
-  ],
+  "risk_notes": [],
   "launch": {
     "steam_required": true,
     "default_executable": "Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe",

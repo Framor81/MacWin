@@ -26,6 +26,8 @@ public struct GameProfile {
     public var renderer: String? { launchValue("renderer")?.string.flatMap { $0.isEmpty ? nil : $0 } }
     public var defaultExecutable: String? { launchValue("default_executable")?.string.flatMap { $0.isEmpty ? nil : $0 } }
     public var launchArguments: [String] { launchValue("arguments")?.array?.compactMap(\.string) ?? [] }
+    /// Short notes for players, such as "Play in fullscreen".
+    public var notes: [String] { riskNotes.compactMap(\.string) }
     public var steamRequired: Bool { launchValue("steam_required")?.truthy ?? true }
 
     /// Extra environment variables a profile sets, such as WINEDLLOVERRIDES.
@@ -51,13 +53,22 @@ public struct GameProfile {
 }
 
 public func loadProfileFile(_ url: URL) throws -> GameProfile {
+    let name = url.lastPathComponent
+    let raw = try Data(contentsOf: url)
+    let text = String(decoding: raw, as: UTF8.self)
+    // TextEdit's smart quotes look right but aren't JSON.
+    if let at = text.firstIndex(where: { "“”‘’".contains($0) }) {
+        let line = text[..<at].filter { $0 == "\n" }.count + 1
+        throw MacWinError("\(name): line \(line) has curly quotes (“ ”), which TextEdit adds automatically. Replace them with straight quotes (\"), "
+            + "and turn off Edit → Substitutions → Smart Quotes.")
+    }
     let data: JSONValue
     do {
-        data = try JSONValue.parse(Data(contentsOf: url))
+        data = try JSONValue.parse(raw)
     } catch {
-        throw MacWinError("\(url.path): this isn't valid JSON (\(error)). Check for a missing comma, quote or bracket.")
+        throw MacWinError("\(name): \(error)")
     }
-    try validateProfileData(data, url.path)
+    try validateProfileData(data, name)
     let platform = data["platform_status"]!
     let compatibility = data["compatibility"]!
     let ids = data["steam_app_ids"]!.objectPairs!.map { ($0.0, $0.1.int!) }
@@ -123,10 +134,29 @@ public func validateProfileData(_ data: JSONValue, _ path: String) throws {
     for key in ["id", "name", "steam_app_ids", "platform_status", "compatibility"] where data[key] == nil {
         throw MacWinError("\(path): missing required key '\(key)'")
     }
+    let known: Set<String> = ["id", "name", "steam_app_ids", "platform_status", "compatibility", "status", "risk_notes", "launch", "fixes"]
+    for (key, _) in data.objectPairs ?? [] where !known.contains(key) {
+        throw MacWinError("\(path): unknown key '\(key)'. Check the spelling; allowed keys are \(known.sorted().joined(separator: ", ")).")
+    }
+    let id = data["id"]?.string ?? ""
+    if id.isEmpty || id.contains(where: { !"abcdefghijklmnopqrstuvwxyz0123456789-".contains($0) }) {
+        throw MacWinError("\(path): id \"\(id)\" must be lowercase letters, numbers and hyphens, like \"lethal-company\".")
+    }
     guard let ids = data["steam_app_ids"]?.objectPairs, !ids.isEmpty else {
         throw MacWinError("\(path): steam_app_ids must be a non-empty object")
     }
-    if ids.contains(where: { $0.1.int == nil }) { throw MacWinError("\(path): steam_app_ids must map strings to integers") }
+    if ids.contains(where: { $0.1.int == nil }) {
+        throw MacWinError("\(path): the Steam app ID must be a plain number without quotes, like 1966720, not \"1966720\".")
+    }
+    if let status = data["status"] {
+        let ratings = ["works", "tweaks-required", "experimental", "broken"]
+        if let rating = status["rating"]?.string, !ratings.contains(rating) {
+            throw MacWinError("\(path): rating \"\(rating)\" must be one of \(ratings.joined(separator: ", ")), in lowercase.")
+        }
+        if let date = status["tested_on"]?.string, date.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) == nil {
+            throw MacWinError("\(path): tested_on \"\(date)\" must be year-month-day, like 2026-12-03.")
+        }
+    }
     let platform = data["platform_status"]!
     if platform["native_macos"] == nil { throw MacWinError("\(path): platform_status.native_macos is required") }
     if platform["listed_windows_requirement"] == nil {
@@ -136,8 +166,21 @@ public func validateProfileData(_ data: JSONValue, _ path: String) throws {
     if compatibility["preferred_backend"] == nil { throw MacWinError("\(path): compatibility.preferred_backend is required") }
     if compatibility["graphics"]?.array == nil { throw MacWinError("\(path): compatibility.graphics must be a list") }
     if let launch = data["launch"] {
-        guard launch.objectPairs != nil else { throw MacWinError("\(path): launch must be an object when present") }
+        guard let pairs = launch.objectPairs else { throw MacWinError("\(path): launch must be an object when present") }
+        let launchKeys: Set<String> = ["steam_required", "default_executable", "arguments", "renderer", "env"]
+        for (key, _) in pairs where !launchKeys.contains(key) {
+            throw MacWinError("\(path): unknown launch setting '\(key)'. Allowed: \(launchKeys.sorted().joined(separator: ", ")).")
+        }
         if let env = launch["env"], env.objectPairs == nil { throw MacWinError("\(path): launch.env must be an object") }
+        if let renderer = launch["renderer"]?.string, !["d3dmetal", "dxmt", "dxvk"].contains(renderer) {
+            throw MacWinError("\(path): renderer \"\(renderer)\" must be d3dmetal, dxmt or dxvk, in lowercase.")
+        }
+        if let exe = launch["default_executable"]?.string, !exe.lowercased().hasSuffix(".exe") {
+            throw MacWinError("\(path): default_executable \"\(exe)\" should end in .exe. Finder may hide it; copy the full file name, like \"Lethal Company.exe\".")
+        }
+        if let args = launch["arguments"], args.array?.allSatisfy({ $0.string != nil }) != true {
+            throw MacWinError("\(path): arguments must be a list of text, like [\"-force-d3d11\"].")
+        }
     }
     for fix in data["fixes"]?.array ?? [] { try validateFix(fix, path) }
 }

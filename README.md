@@ -19,7 +19,7 @@ MacWin sets up the real Windows Steam client on your Mac with the free [Sikarugi
 | The Binding of Isaac: Repentance | ✅ Plays, Workshop mods included |
 | MECCHA CHAMELEON | ✅ Plays |
 | PEAK | ✅ Plays, co-op voice chat included |
-| Raft | ✅ Plays, co-op voice chat included |
+| Raft | ✅ Plays in fullscreen, co-op voice chat included |
 | Phasmophobia | ✅ Plays, ghost voice recognition included |
 
 Tested on an Apple M4 Mac. Every other game in your Windows Steam library shows up too, marked **Untested**. Tried one? [Report your result](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
@@ -40,7 +40,7 @@ flowchart LR
     A[MacWin] --> B[Sikarugir<br/>Wine + Rosetta 2] --> C[Windows Steam] --> D[Your game]
 ```
 
-Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game is [adding a profile](docs/profile-schema.md).
+Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game takes one profile file and no coding: see [Add a game](docs/add-a-game.md).
 
 - **Private:** no accounts or telemetry. You sign in in Steam's own window, so MacWin never sees your password. Its only download is Steam's installer, from Valve.
 - **Small:** a 2 MB native app. Wrappers are cloned rather than copied, so they take less disk.
@@ -55,7 +55,7 @@ macwin list
 
 ## Links
 
-[Setup guide](docs/isaac-setup.md) · [Add a game](docs/profile-schema.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.2.md)
+[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.2.md)
 
 ## Legal
 

@@ -74,6 +74,40 @@ import Testing
         }
     }
 
+    static let lethal = """
+    {
+      "id": "lethal-company",
+      "name": "Lethal Company",
+      "steam_app_ids": { "game": 1966720 },
+      "platform_status": { "native_macos": false, "listed_windows_requirement": "Windows 10 64-bit" },
+      "compatibility": { "preferred_backend": "sikarugir", "graphics": ["d3dmetal"] },
+      "status": { "rating": "experimental", "tested_on": "2026-12-03", "hardware": "Apple M4" },
+      "launch": {
+        "default_executable": "Lethal Company.exe",
+        "renderer": "d3dmetal"
+      }
+    }
+    """
+
+    @Test(arguments: [
+        ("\"name\": \"Lethal Company\",", "\"name\": \"Lethal Company\"", "add a comma at the end of line 3"),
+        ("\"renderer\": \"d3dmetal\"", "\"renderer\": \"d3dmetal\",", "remove the comma at the end of line 10"),
+        ("\"name\"", "“name”", "curly quotes"),
+        ("1966720", "\"1966720\"", "plain number without quotes"),
+        ("\"experimental\"", "\"Works\"", "in lowercase"),
+        ("\"renderer\":", "\"renderr\":", "unknown launch setting 'renderr'"),
+        ("2026-12-03", "12/3/2026", "year-month-day"),
+        ("Lethal Company.exe", "Lethal Company", "should end in .exe"),
+    ])
+    func beginnerMistakesGetPlainFixes(find: String, replace: String, message: String) {
+        do {
+            _ = try load(Self.lethal.replacingOccurrences(of: find, with: replace))
+            Issue.record("expected an error containing \(message)")
+        } catch {
+            #expect("\(error)".contains(message))
+        }
+    }
+
     @Test func yourProfilesMergeWithBuiltInOnes() {
         let builtIn = TempDir(), user = TempDir()
         builtIn.write("sample.json", valid)
@@ -84,7 +118,7 @@ import Testing
         #expect(all.profiles.map(\.id) == ["mine", "sample"])
         #expect(all.profiles.first { $0.id == "sample" }?.name == "Sample Game, my settings")
         #expect(all.problems.map(\.file) == ["broken.json"])
-        #expect(all.problems[0].message.contains("isn't valid JSON"))
+        #expect(all.problems[0].message.contains("ends too early"))
     }
 
     @Test func shippedProfilesAreValidAndRated() throws {

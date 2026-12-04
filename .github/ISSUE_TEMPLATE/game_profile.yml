@@ -6,13 +6,19 @@ body:
   - type: markdown
     attributes:
       value: |
-        A profile is a small JSON file (see [docs/profile-schema.md](https://github.com/Framor81/MacWin/blob/main/docs/profile-schema.md)). You can open a pull request with it directly, or describe what worked here and someone will turn it into one.
+        Thanks for adding a game! [Add a game](https://github.com/Framor81/MacWin/blob/main/docs/add-a-game.md) shows how to write and test a profile in about 15 minutes. Paste it below, or just describe what worked and someone will turn it into a profile. Only share games you own.
   - type: input
     id: game
     attributes:
       label: Game and Steam app ID
     validations:
       required: true
+  - type: textarea
+    id: profile
+    attributes:
+      label: Your profile (optional)
+      description: Paste the contents of your my-game.json.
+      render: json
   - type: textarea
     id: settings
     attributes:

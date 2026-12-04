@@ -127,7 +127,7 @@ struct Hero: View {
                         .menuStyle(.button).menuIndicator(.hidden).controlSize(.large).fixedSize()
                     if model.busy.contains(item.id) { ProgressView().controlSize(.small).tint(.white) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Pill(text: item.rating.label, color: item.rating.color, onDark: true)
+                        Pill(text: item.ratingLabel, color: item.rating.color, onDark: true)
                         if model.running[item.id] != nil {
                             Label("Running", systemImage: "circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
                                 .symbolEffect(.pulse)
@@ -135,6 +135,8 @@ struct Hero: View {
                             Text(status).font(.callout).foregroundStyle(.white.opacity(0.85))
                         } else if model.launching[item.id] != nil {
                             Text("Steam is starting the game. It opens in its own window.").font(.callout).foregroundStyle(.white.opacity(0.85))
+                        } else if let note = item.profile.notes.first {
+                            Text(note).font(.callout).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
                         } else if !item.tested {
                             Text("No MacWin profile yet. Steam starts it with default settings.").font(.callout).foregroundStyle(.white.opacity(0.7))
                         }
@@ -180,7 +182,7 @@ struct CoverCard: View {
             .animation(.spring(response: 0.25, dampingFraction: 0.8), value: hovering)
 
             Text(item.profile.name).font(.callout.weight(.medium)).lineLimit(1)
-            Pill(text: item.tested ? item.rating.label : "Untested", color: item.rating.color)
+            Pill(text: item.tested ? item.ratingLabel : "Untested", color: item.rating.color)
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }

@@ -19,8 +19,7 @@
     "hardware": "Apple M4"
   },
   "risk_notes": [
-    "Repentance is DLC, so the base game install must be present.",
-    "Workshop mods are separate from the compatibility wrapper and should be handled after launch works."
+    "Needs The Binding of Isaac: Rebirth with the Repentance DLC."
   ],
   "launch": {
     "steam_required": true

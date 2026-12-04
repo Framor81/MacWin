@@ -56,6 +56,8 @@ struct LibraryItem: Identifiable, Equatable {
     var logo: URL?
     var id: String { profile.id }
     var rating: Rating { tested ? Rating(profile) : .untested }
+    /// "Works, see tip" when a game works but players need to do something (its note says what).
+    var ratingLabel: String { rating == .tweaks && !profile.notes.isEmpty ? "Works, see tip" : rating.label }
 
     static func == (a: LibraryItem, b: LibraryItem) -> Bool {
         // Compare the whole profile too, so an edited profile shows up without a restart.

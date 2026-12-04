@@ -139,12 +139,7 @@ struct JSONParser {
     let bytes: [UInt8]
     var index = 0
 
-    func error(_ what: String) -> MacWinError {
-        let before = bytes[..<min(index, bytes.count)]
-        let line = before.filter { $0 == 0x0A }.count + 1
-        let column = index - (before.lastIndex(of: 0x0A).map { $0 + 1 } ?? 0) + 1
-        return MacWinError("line \(line), column \(column): \(what)")
-    }
+    func error(_ what: String) -> JSONSyntaxError { JSONSyntaxError(bytes: bytes, index: min(index, bytes.count), what: what) }
 
     mutating func skipSpace() {
         while index < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[index]) { index += 1 }
@@ -235,5 +230,35 @@ struct JSONParser {
             }
         }
         throw error("unterminated string")
+    }
+}
+
+/// Where JSON parsing failed, with a plain-English hint for people writing JSON by hand.
+public struct JSONSyntaxError: Error, CustomStringConvertible {
+    let bytes: [UInt8]
+    let index: Int
+    let what: String
+
+    func line(of i: Int) -> Int { bytes[..<i].filter { $0 == 0x0A }.count + 1 }
+
+    public var description: String {
+        // The last meaningful character before the error, and the one at it.
+        var p = index - 1
+        while p >= 0, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[p]) { p -= 1 }
+        let previous = p >= 0 ? bytes[p] : 0
+        let current = index < bytes.count ? bytes[index] : 0
+        let prevLine = p >= 0 ? line(of: p) : 1
+        if index >= bytes.count {
+            return "the file ends too early. Check that every { and [ has a matching } or ] and the last } is there."
+        }
+        if previous == UInt8(ascii: ","), current == UInt8(ascii: "}") || current == UInt8(ascii: "]") {
+            return "remove the comma at the end of line \(prevLine). The last item in a { } or [ ] block has no comma after it."
+        }
+        let endsValue: Set<UInt8> = Set("\"}]0123456789el".utf8)
+        let startsValue: Set<UInt8> = Set("\"{[".utf8)
+        if endsValue.contains(previous), startsValue.contains(current) {
+            return "add a comma at the end of line \(prevLine). Every item except the last needs a comma after it."
+        }
+        return "something is off on line \(line(of: index)) (\(what)). Check for a missing comma, quote or bracket on that line or the one before."
     }
 }

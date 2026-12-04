@@ -1,6 +1,8 @@
 # Profile Schema
 
-A profile is one JSON file describing how to run one game. Adding a game means adding a profile; no Swift is needed. Profiles live in [`profiles/`](../profiles) and ship inside the app. Set `MACWIN_PROFILE_DIR` to load them from another folder while you experiment.
+Every field a game profile can use. **New to this? Start with the step-by-step [Add a game](add-a-game.md) guide.**
+
+Built-in profiles live in [`profiles/`](../profiles) and ship inside the app. Your own go in `~/Library/Application Support/MacWin/profiles` (**Help → Open My Profiles Folder**); MacWin loads them within seconds, and one with the same `id` as a built-in profile replaces it. Check a file with `macwin profile check my-game.json`.
 
 Full example: [meccha-chameleon.json](../profiles/meccha-chameleon.json).
 
@@ -16,7 +18,7 @@ Full example: [meccha-chameleon.json](../profiles/meccha-chameleon.json).
 }
 ```
 
-- `id`: lowercase with hyphens. This is what users type: `macwin launch run my-game`.
+- `id`: lowercase letters, numbers and hyphens, matching the file name (`my-game.json`). This is what Terminal users type: `macwin launch run my-game`.
 - `steam_app_ids`: use `game` (or `base_game` plus DLC ids). The first of `base_game` or `game` is the one launched.
 
 ## `status`
@@ -25,7 +27,15 @@ Full example: [meccha-chameleon.json](../profiles/meccha-chameleon.json).
 "status": { "rating": "tweaks-required", "tested_on": "2026-12-03", "hardware": "Apple M4" }
 ```
 
-Ratings: `works`, `tweaks-required`, `experimental`, `broken`. Only rate what you actually played. Test notes go in [docs/trial-log.md](trial-log.md), not the profile.
+Ratings: `works`, `tweaks-required`, `experimental`, `broken`, in lowercase. `tested_on` is year-month-day. Only rate what you actually played.
+
+## `risk_notes`
+
+```json
+"risk_notes": ["Play in fullscreen: in a window, the camera can spin."]
+```
+
+A list of short notes players need, shown alongside the game. Detailed test notes (what you tried, logs) go in [docs/trial-log.md](trial-log.md).
 
 ## `launch`
 
@@ -34,7 +44,7 @@ Ratings: `works`, `tweaks-required`, `experimental`, `broken`. Only rate what yo
 | `steam_required` | Default `true`. When the game is started from its own executable, MacWin first makes sure Windows Steam is running and signed in. |
 | `default_executable` | Path inside the game's install folder. When set, MacWin starts this file directly instead of using Steam's `-applaunch`. Useful when a launcher or prerequisite dialog fails under Wine. |
 | `arguments` | Arguments for the executable, such as `["-d3d12"]`. |
-| `renderer` | Sikarugir renderer to load: `d3dmetal`, `dxmt` or `dxvk`. Check it with `macwin diagnose <id>`. |
+| `renderer` | Sikarugir renderer to load: `d3dmetal`, `dxmt` or `dxvk` (lowercase). Check it with `macwin diagnose <id>`. |
 | `env` | Extra environment variables, such as `{"WINEDLLOVERRIDES": "xinput1_3=n,b"}`. Applied last. |
 
 ## `fixes`
@@ -88,7 +98,7 @@ Copies named files into a folder and writes a manifest, so undo removes only the
 | `{wrapper}` | The Sikarugir `.app` attached to the prefix |
 | `{documents}` | The Wine user's Documents folder. Must start the path. If several Wine users have the file, MacWin refuses to guess. |
 
-Unknown fix types and placeholders are rejected when profiles load.
+Unknown keys, fix types and placeholders are rejected when profiles load, with a message saying what to fix.
 
 ## Rules
 

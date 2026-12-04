@@ -2,6 +2,7 @@
 
 New here? The easiest ways to help:
 
+- **Add a game you own:** [Add a game](docs/add-a-game.md) walks you through it in about 15 minutes, no coding.
 - **Test a game you own** and [file a compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
 - **Pick up a [good first issue](https://github.com/Framor81/MacWin/issues?q=is%3Aopen+label%3A%22good+first+issue%22).**
 - **Ask or share in [Discussions](https://github.com/Framor81/MacWin/discussions).**
@@ -28,7 +29,7 @@ make run          # build and open the app
 
 ## Adding a game
 
-Adding a game means adding a JSON profile; no Swift is needed. See [docs/profile-schema.md](docs/profile-schema.md). Rate only what you actually played, and record what you tried in [docs/trial-log.md](docs/trial-log.md).
+Adding a game means writing one small JSON profile; no coding is needed. Follow [Add a game](docs/add-a-game.md), step by step, then share it as an issue or a pull request. Every field is in the [profile reference](docs/profile-schema.md).
 
 ## Rules
 
