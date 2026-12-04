@@ -94,6 +94,7 @@ struct LibraryItem: Identifiable, Equatable {
     var fixesGame: GameProfile?
     var profileProblems: [ProfileProblem] = []
     var settingsItem: LibraryItem?  // the game whose Game Settings sheet is open
+    var addingGame = false  // the Add a Game sheet is open
 
     private var refreshing = false
     private var timer: Timer?
@@ -246,9 +247,10 @@ struct LibraryItem: Identifiable, Equatable {
         }
     }
 
-    func openSteamWindow() {
+    /// Open Windows Steam, by default at its main window; `steam://nav/games` opens the library.
+    func openSteamWindow(_ url: String = "steam://open/main") {
         let prefixID = self.prefixID, paths = self.paths
-        work { try openSteam(prefixID: prefixID, paths: paths, url: "steam://open/main") } done: { ok in
+        work { try openSteam(prefixID: prefixID, paths: paths, url: url) } done: { ok in
             if ok { self.bringSteamForward(after: 1.5) }
         }
     }

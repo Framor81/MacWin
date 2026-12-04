@@ -48,7 +48,18 @@ struct LibraryView: View {
                             Text("Your games").font(.title3.weight(.semibold))
                             Text("\(model.library.filter(\.installed).count) installed").foregroundStyle(.secondary)
                             Spacer()
-                            Button("Get More in Steam") { model.openSteamWindow() }.buttonStyle(.link)
+                            Button { model.addingGame = true } label: { Label("Add a Game", systemImage: "plus") }
+                                .help("Install another game you own from Steam")
+                        }
+                        if !model.library.contains(where: \.installed) {
+                            ContentUnavailableView {
+                                Label("No games installed yet", systemImage: "square.stack.3d.down.right")
+                            } description: {
+                                Text("Install a game you own in MacWin's Windows Steam, and it shows up here by itself.")
+                            } actions: {
+                                Button("Add a Game") { model.addingGame = true }.buttonStyle(.borderedProminent)
+                            }
+                            .padding(.vertical, 12)
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
                             ForEach(model.library) { item in

@@ -2,7 +2,7 @@
 
 Got a Windows game you'd like to play in MacWin? Trying it takes a few minutes. You don't edit any files: you pick options in MacWin and click Play.
 
-**Before you start:** MacWin is set up, and its Windows Steam is signed in with the account that **owns the game**. Install the game there: in MacWin's **Library**, click **Get More in Steam** (next to **Your games**), find the game in that Steam window, and install it.
+**Before you start:** MacWin is set up, and its Windows Steam is signed in with the account that **owns the game**. Then add the game: in MacWin's **Library**, click **+ Add a Game** (or **File → Add a Game…**, ⌘N). It opens Steam for you; find the game and click **Install**. When the install finishes, the game appears in the Library by itself. There's no folder to pick: games come from your Steam account.
 
 ## 1. Click Play
 
