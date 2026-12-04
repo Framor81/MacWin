@@ -44,6 +44,16 @@ public func steamRunning(_ prefix: URL, run: ([String]) -> String = { run($0).ou
     return false
 }
 
+/// True if Steam's window process is alive. Steam can lose it (for example after its window is closed
+/// while Wine is busy) and keep running in the background, and then no steam:// link can open a window.
+/// The main steamwebhelper is the one without a `--type=` argument; the others are its helpers.
+public func steamUIRunning(run: ([String]) -> String = { run($0).output }) -> Bool {
+    run(["/bin/ps", "-axo", "command="]).split(separator: "\n").contains { line in
+        let command = line.lowercased()
+        return command.contains("\\steamwebhelper.exe") && !command.contains("--type=")
+    }
+}
+
 public func steamSignedIn(_ prefix: URL, since: Date? = nil) -> Bool {
     guard steamRunning(prefix), let text = readText(connectionLog(prefix)) else { return false }
     return lastLoginState(text, since: since) == "Logged On"

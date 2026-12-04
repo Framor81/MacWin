@@ -95,6 +95,7 @@ struct LibraryItem: Identifiable, Equatable {
     var profileProblems: [ProfileProblem] = []
     var settingsItem: LibraryItem?  // the game whose Game Settings sheet is open
     var addingGame = false  // the Add a Game sheet is open
+    var steamNotice: String?  // shown under Steam's status while MacWin fixes something
 
     private var refreshing = false
     private var timer: Timer?
@@ -247,11 +248,26 @@ struct LibraryItem: Identifiable, Equatable {
         }
     }
 
-    /// Open Windows Steam, by default at its main window; `steam://nav/games` opens the library.
+    /// Open Windows Steam, by default at its main window; `steam://open/games` opens the library.
     func openSteamWindow(_ url: String = "steam://open/main") {
         let prefixID = self.prefixID, paths = self.paths
-        work { try openSteam(prefixID: prefixID, paths: paths, url: url) } done: { ok in
-            if ok { self.bringSteamForward(after: 1.5) }
+        let gameRunning = !running.isEmpty
+        steamNotice = nil
+        var restarted = false
+        work {
+            let prefix = try wrapper(prefixID: prefixID, paths: paths).prefix
+            if steamRunning(prefix) && !steamUIRunning() {
+                // Steam is running without its window process, so it can't show a window. Restart it.
+                if gameRunning { throw MacWinError("Steam's window stopped working. Quit your game, then open Steam again to restart it.") }
+                DispatchQueue.main.async { self.steamNotice = "Restarting Steam. Its window opens in about a minute…" }
+                _ = try stopPrefix(prefixID, paths: paths, wait: 2)
+                restarted = true
+            }
+            try openSteam(prefixID: prefixID, paths: paths, url: url)
+        } done: { ok in
+            guard ok else { self.steamNotice = nil; return }
+            self.bringSteamForward(after: restarted ? 60 : 1.5)
+            if restarted { DispatchQueue.main.asyncAfter(deadline: .now() + 60) { self.steamNotice = nil } }
         }
     }
 

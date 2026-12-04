@@ -135,6 +135,13 @@ import Testing
         #expect(steamRunning(prefix, run: fake(ps: "  102 C:\\Program Files (x86)\\Steam\\steam.exe\n", lsof: "n\(mine)steamclient.dll\n")))
     }
 
+    @Test func steamUIRunningNeedsTheMainWebHelper() {
+        let web = "C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win64\\steamwebhelper.exe"
+        #expect(steamUIRunning(run: fake(ps: "\(web) -lang=en_US -cachedir=x\n\(web) --type=renderer\n")))
+        // After a crash only helpers are left, so Steam can't draw a window.
+        #expect(!steamUIRunning(run: fake(ps: "\(web) --type=crashpad-handler\n\(web) --type=renderer\n")))
+    }
+
     @Test func runningGamesFindsGamesFromThisPrefixOnly() {
         let isaac = URL(fileURLWithPath: mine + "steamapps/common/The Binding of Isaac Rebirth")
         let meccha = URL(fileURLWithPath: mine + "steamapps/common/MECCHA CHAMELEON")

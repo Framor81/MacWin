@@ -117,7 +117,7 @@ struct SteamStatusCard: View {
                     .shadow(color: color.opacity(0.8), radius: model.steam == .signedIn ? 4 : 0)
                 Text(model.steam.label).font(.callout.weight(.semibold))
             }
-            Text(detail).font(.caption).foregroundStyle(.secondary)
+            Text(model.steamNotice ?? detail).font(.caption).foregroundStyle(.secondary)
             if model.steam == .closed || model.steam == .waitingForSignIn {
                 Button(model.steam == .closed ? "Open Steam" : "Show Steam") { model.openSteamWindow() }
                     .controlSize(.small)

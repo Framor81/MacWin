@@ -19,7 +19,7 @@ struct AddGameSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 step(1, "Install it in MacWin's Steam",
                      "MacWin runs its own Windows copy of Steam, separate from Steam for Mac. Select the game in your Steam library and click Install.") {
-                    Button("Open My Steam Library") { model.openSteamWindow("steam://nav/games") }
+                    Button("Open My Steam Library") { model.openSteamWindow("steam://open/games") }
                         .buttonStyle(.borderedProminent)
                 }
                 step(2, "It shows up here by itself",

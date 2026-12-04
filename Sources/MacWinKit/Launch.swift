@@ -280,12 +280,18 @@ public struct StopResult {
     public let errors: [String]
 }
 
+/// Every process running the wrapper's Wine. Wine renames its processes to their Windows paths
+/// (`C:\\...\\steamwebhelper.exe`), so match the real executable, not the command line.
 func wineParentPIDs(_ wine: URL?) -> [Int32] {
     guard let wine else { return [] }
-    let result = run(["/usr/bin/pgrep", "-f", wine.path])
-    guard result.status == 0 || result.status == 1 else { return [] }
-    return result.output.split(separator: "\n").compactMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
-        .filter { $0 != getpid() }
+    let wineDir = wine.deletingLastPathComponent().deletingLastPathComponent().path + "/"
+    var pids = [pid_t](repeating: 0, count: 8192)
+    let count = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size)))
+    var buffer = [CChar](repeating: 0, count: 4096)
+    return pids.prefix(max(count, 0)).filter { pid in
+        guard pid > 0, pid != getpid(), proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return false }
+        return String(cString: buffer).hasPrefix(wineDir)
+    }
 }
 
 func signal(_ pids: [Int32], _ sig: Int32) -> [Int32] { pids.filter { kill($0, sig) == 0 } }
