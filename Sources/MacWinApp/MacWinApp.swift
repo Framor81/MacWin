@@ -15,10 +15,12 @@ enum Page: String, CaseIterable, Identifiable {
 @main
 struct MacWinApp: App {
     @State private var model = AppModel()
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
 
     var body: some Scene {
         Window("MacWin", id: "main") {
             RootView(model: model).frame(minWidth: 860, minHeight: 580).tint(accent)
+                .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
@@ -61,22 +63,33 @@ struct MacWinApp: App {
 
 struct RootView: View {
     @Bindable var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    var sidebar: some View {
+        List(Page.allCases, selection: $model.page) { page in
+            Label(page.rawValue, systemImage: page.icon)
+                .badge(page == .setup && !model.steamReady ? Text("!") : nil)
+        }
+        .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 240)
+        .scrollContentBackground(colorScheme == .dark ? .hidden : .automatic)
+        .background(colorScheme == .dark ? Navy.sidebar : Color.clear)
+        .safeAreaInset(edge: .bottom) { SteamStatusCard(model: model).padding(12) }
+    }
+
+    @ViewBuilder var page: some View {
+        switch model.page ?? .library {
+        case .library: LibraryView(model: model, goToSetup: { model.page = .setup })
+        case .setup: SetupView(model: model)
+        case .settings: SettingsView(model: model)
+        case .about: AboutView(model: model)
+        }
+    }
 
     var body: some View {
         NavigationSplitView {
-            List(Page.allCases, selection: $model.page) { page in
-                Label(page.rawValue, systemImage: page.icon)
-                    .badge(page == .setup && !model.steamReady ? Text("!") : nil)
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 240)
-            .safeAreaInset(edge: .bottom) { SteamStatusCard(model: model).padding(12) }
+            sidebar
         } detail: {
-            switch model.page ?? .library {
-            case .library: LibraryView(model: model, goToSetup: { model.page = .setup })
-            case .setup: SetupView(model: model)
-            case .settings: SettingsView(model: model)
-            case .about: AboutView(model: model)
-            }
+            page.frame(maxWidth: .infinity, maxHeight: .infinity).background(SurfaceStyle())
         }
         .onChange(of: model.loaded) { if !model.steamReady { model.page = .setup } }
         .alert("Something went wrong", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
@@ -93,16 +106,16 @@ struct RootView: View {
             Text("Wine can get stuck, for example after a game closes badly. Restarting it quits Steam and any games, then opens Steam again. Then click Play.")
         }
         .sheet(isPresented: Binding(get: { model.showingUpdate }, set: { model.showingUpdate = $0 })) {
-            UpdateSheet(model: model)
+            UpdateSheet(model: model).background(SurfaceStyle())
         }
         .sheet(isPresented: Binding(get: { model.addingGame }, set: { model.addingGame = $0 })) {
-            AddGameSheet(model: model)
+            AddGameSheet(model: model).background(SurfaceStyle())
         }
         .sheet(item: Binding(get: { model.settingsItem }, set: { model.settingsItem = $0 })) { item in
-            GameSettingsSheet(model: model, item: item)
+            GameSettingsSheet(model: model, item: item).background(SurfaceStyle())
         }
         .sheet(item: Binding(get: { model.fixesGame.map(FixesSheet.Item.init) }, set: { model.fixesGame = $0?.profile })) { item in
-            FixesSheet(profile: item.profile, prefixID: model.prefixID)
+            FixesSheet(profile: item.profile, prefixID: model.prefixID).background(SurfaceStyle())
         }
     }
 }
@@ -144,7 +157,7 @@ struct SteamStatusCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+        .background(CardStyle(), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

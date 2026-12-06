@@ -77,7 +77,7 @@ struct LibraryView: View {
                             }
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .frame(width: 220)
-                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+                            .background(CardStyle(), in: RoundedRectangle(cornerRadius: 8))
                             Button { model.addingGame = true } label: { Label("Add a Game", systemImage: "plus") }
                                 .help("Install another game you own from Steam")
                         }
@@ -114,7 +114,7 @@ struct LibraryView: View {
                 .padding(.bottom, 28)
             }
             .ignoresSafeArea(edges: .top)
-            .background(.background)
+            .background(SurfaceStyle())
         }
     }
 }
@@ -305,7 +305,7 @@ struct FixesSheet: View {
                     }
                 }
                 .padding(12)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+                .background(CardStyle(), in: RoundedRectangle(cornerRadius: 8))
             }
             if !message.isEmpty { Text(message).font(.caption.monospaced()) }
             HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }

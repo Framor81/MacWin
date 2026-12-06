@@ -4,6 +4,7 @@ import SwiftUI
 /// Everything you might need after setup: updates and release notes, repairs, and your files.
 struct SettingsView: View {
     let model: AppModel
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
 
     var body: some View {
         ScrollView {
@@ -11,6 +12,15 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Settings").font(.largeTitle.weight(.bold))
                     Text("Updates, repairs and your files.").foregroundStyle(.secondary)
+                }
+
+                Card(title: "Appearance", icon: "circle.lefthalf.filled") {
+                    Row(title: "Theme", detail: "Dark uses deep navy instead of black. System follows your Mac.") {
+                        Picker("Theme", selection: $appearance) {
+                            ForEach(Appearance.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                        }
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 220)
+                    }
                 }
 
                 Card(title: "Updates", icon: "arrow.down.circle") {
@@ -74,7 +84,7 @@ private struct Card<Content: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+        .background(CardStyle(), in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

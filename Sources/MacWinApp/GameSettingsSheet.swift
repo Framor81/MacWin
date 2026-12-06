@@ -56,6 +56,7 @@ struct GameSettingsSheet: View {
                 TextField("Tip for players", text: $draft.tip, prompt: Text("optional, e.g. Play in fullscreen"))
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .scrollDisabled(true)
 
             Text("Most games need their own program and D3DMetal. If a game won't start, try another graphics option. "

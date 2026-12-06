@@ -36,7 +36,7 @@ struct UpdateSheet: View {
                 }
                 .frame(height: 180)
                 .padding(10)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+                .background(CardStyle(), in: RoundedRectangle(cornerRadius: 8))
                 Text("Your settings, games and Windows Steam stay as they are. The old version goes to the Trash.")
                     .font(.callout).foregroundStyle(.secondary)
             case let .installing(progress):

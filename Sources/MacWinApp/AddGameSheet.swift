@@ -28,7 +28,7 @@ struct AddGameSheet: View {
                 }
             }
             .padding(16)
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+            .background(CardStyle(), in: RoundedRectangle(cornerRadius: 10))
 
             if let game = newGames.first {
                 HStack(spacing: 10) {

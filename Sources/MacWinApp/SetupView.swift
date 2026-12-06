@@ -46,7 +46,7 @@ struct SetupView: View {
                     }
                 }
                 .padding(.vertical, 6)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+                .background(CardStyle(), in: RoundedRectangle(cornerRadius: 12))
 
                 if model.settingUp || !model.setupLines.isEmpty { SetupProgress(model: model) }
 
@@ -129,6 +129,6 @@ struct SetupProgress: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+        .background(CardStyle(), in: RoundedRectangle(cornerRadius: 12))
     }
 }

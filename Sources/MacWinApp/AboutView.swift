@@ -77,7 +77,7 @@ private struct Section<Content: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+        .background(CardStyle(), in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
