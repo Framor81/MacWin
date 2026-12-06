@@ -27,7 +27,7 @@ public struct WrapperVersions: Equatable {
 }
 
 /// "wine sikarugir 10.0 (revision 6)" → "10.0 revision 6".
-func shortEngine(_ version: String) -> String {
+public func shortEngine(_ version: String) -> String {
     version.replacingOccurrences(of: "wine sikarugir ", with: "").replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
 }
 

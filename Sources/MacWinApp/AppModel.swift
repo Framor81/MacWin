@@ -354,6 +354,7 @@ struct LibraryItem: Identifiable, Equatable {
     var installingRosetta = false
     var repairMessage: String?  // what Settings' Repair did, or is doing
     var repairing = false
+    var repairSteps: [RepairStep] = []  // Repair's checks, as they run and what each found
     var update: UpdateState = .checking
     var showingUpdate = false
 
@@ -478,30 +479,51 @@ struct LibraryItem: Identifiable, Equatable {
 
     /// Restore any graphics layer (D3DMetal, DXMT, DXVK) missing from the wrapper.
     /// One click that checks the whole chain and fixes what's wrong, right here: Rosetta, Sikarugir's files,
-    /// Windows Steam, its graphics layers, and a Steam that stopped responding. It only points elsewhere if
-    /// something truly can't be fixed (for example, no internet).
+    /// Windows Steam, its graphics layers, the Wine engine's version, and a Steam that stopped responding.
+    /// Each check shows in Settings as it runs, with what it found. It only points elsewhere if something
+    /// truly can't be fixed (for example, no internet).
     func repairWrapper() {
         repairing = true
-        repairMessage = "Checking…"
+        repairMessage = nil
+        repairSteps = RepairStep.all
         let prefixID = self.prefixID, paths = self.paths, gameRunning = !running.isEmpty, ready = steamReady
         DispatchQueue.global().async {
-            func say(_ line: String) { DispatchQueue.main.async { self.repairMessage = line } }
+            var current = 0
+            func set(_ index: Int, _ state: RepairStep.State, _ detail: String) {
+                DispatchQueue.main.async {
+                    guard index < self.repairSteps.count else { return }
+                    self.repairSteps[index].state = state
+                    self.repairSteps[index].detail = detail
+                }
+            }
+            /// Start a check. The short pause lets each line be read; the checks themselves are real.
+            func begin(_ index: Int, _ detail: String) { current = index; set(index, .checking, detail); Thread.sleep(forTimeInterval: 0.35) }
+            func say(_ line: String) { set(current, .checking, line) }
             let names = ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"]
             func list(_ ids: [String]) -> String { ids.map { names[$0] ?? $0 }.joined(separator: ", ") }
             var fixed: [String] = []
             var message: String
             var mismatch: String?
             do {
+                begin(0, "Checking Rosetta, which runs Windows Steam's Intel code…")
                 if rosettaInstalled() == false {
                     say("Installing Rosetta. macOS asks for your password…")
                     try MacWinKit.installRosetta()
                     fixed.append("installed Rosetta")
-                }
-                if !missingSikarugirFiles().isEmpty {
+                    set(0, .fixed, "Installed")
+                } else { set(0, .ok, "Installed") }
+
+                begin(1, "Checking Sikarugir's template and Wine engine downloads…")
+                let missingFiles = missingSikarugirFiles()
+                if !missingFiles.isEmpty {
                     try downloadSikarugirFiles(say: say)
                     fixed.append("downloaded Sikarugir's files")
-                }
+                    set(1, .fixed, "Downloaded the tested template and engine")
+                } else { set(1, .ok, "Template \(testedTemplateVersion) and engine \(shortEngine(testedEngineVersion)) are there") }
+
+                begin(2, "Checking the Windows Steam wrapper…")
                 guard ready else {
+                    set(2, .problem, "Not set up yet. Opening Setup to finish it.")
                     // No working Windows Steam yet: finish setup, which also checks the graphics layers.
                     DispatchQueue.main.async {
                         self.repairing = false
@@ -512,25 +534,42 @@ struct LibraryItem: Identifiable, Equatable {
                     return
                 }
                 let w = try wrapper(prefixID: prefixID, paths: paths)
+                set(2, .ok, "\(w.app.lastPathComponent), with Steam installed")
+
+                begin(3, "Checking D3DMetal, DXMT and DXVK…")
                 let (repaired, missing) = try repairRenderersDownloadingIfNeeded(w.app, say: say)
-                if !repaired.isEmpty { fixed.append("restored \(list(repaired))") }
+                let layers = neededRenderers.map { (names[$0] ?? $0) + (rendererComplete(w.app, $0) ? " ok" : " missing") }.joined(separator: ", ")
+                if !missing.isEmpty { set(3, .problem, layers) }
+                else if !repaired.isEmpty { fixed.append("restored \(list(repaired))"); set(3, .fixed, "Restored \(list(repaired)). " + layers) }
+                else { set(3, .ok, layers) }
+
+                begin(4, "Comparing the template, Wine engine and D3DMetal with the tested versions…")
+                let versions = wrapperVersions(w.app)
+                mismatch = versions.difference
+                if let mismatch { set(4, .problem, mismatch) }
+                else { set(4, .ok, "Template \(testedTemplateVersion), Wine \(shortEngine(testedEngineVersion)), D3DMetal \(testedD3DMetalVersion): the tested set") }
+
+                begin(5, "Checking that Steam is responding…")
                 if !gameRunning && steamRunning(w.prefix) && !steamUIRunning() {
-                    say("Restarting Steam…")
+                    say("Steam stopped responding. Restarting it…")
                     _ = try stopPrefix(prefixID, paths: paths, wait: 2)
                     fixed.append("restarted Steam, which had stopped responding")
-                }
-                mismatch = wrapperVersions(w.app).difference
+                    set(5, .fixed, "Restarted Steam, which had stopped responding")
+                } else if steamRunning(w.prefix) { set(5, .ok, "Running and responding") }
+                else { set(5, .ok, "Not running. It opens when you play.") }
+
                 if !missing.isEmpty {
                     message = "Couldn't restore \(list(missing)), even after downloading it. Please use Report a Problem below so we can look."
                 } else if let mismatch {
-                    message = "Your Windows Steam isn't on the tested versions: \(mismatch). Fresh Setup rebuilds it and keeps your games."
+                    message = "Your Windows Steam isn't on the tested versions (\(mismatch)). Fresh Setup rebuilds it and keeps your games."
                 } else if fixed.isEmpty {
-                    message = "Everything's in place: Rosetta, Sikarugir, Windows Steam and its graphics layers."
+                    message = "All 6 checks passed. Nothing needed fixing."
                 } else {
                     let summary = fixed.joined(separator: ", ")
                     message = "Fixed: " + summary.prefix(1).uppercased() + summary.dropFirst() + "."
                 }
             } catch {
+                set(current, .problem, "\(error)")
                 message = "Repair stopped: \(error) Click Repair to try again."
             }
             DispatchQueue.main.async {
@@ -762,4 +801,16 @@ func signIn(prefixID: String, paths: AppPaths, timeout: TimeInterval) throws {
                                          timeout: timeout, say: { _ in }) {
         throw MacWinError(blocker.replacingOccurrences(of: "then launch again", with: "then click Play again"))
     }
+}
+
+/// One of Repair's checks, shown in Settings as it runs.
+struct RepairStep: Identifiable, Equatable {
+    enum State { case waiting, checking, ok, fixed, problem }
+    let id: Int
+    let title: String
+    var state: State = .waiting
+    var detail = ""
+
+    static let all = ["Rosetta", "Sikarugir's files", "Windows Steam", "Graphics layers", "Tested versions", "Steam responding"]
+        .enumerated().map { RepairStep(id: $0.offset, title: $0.element) }
 }
