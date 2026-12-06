@@ -43,10 +43,9 @@ struct SettingsView: View {
                 }
 
                 Card(title: "Repair and troubleshooting", icon: "wrench.and.screwdriver") {
-                    Row(title: "Repair graphics layers",
-                        detail: model.repairMessage ?? "A game says a graphics layer is missing? Restores D3DMetal, DXMT and DXVK in your wrapper.") {
-                        Button("Repair") { model.repairWrapper() }
-                            .disabled(!model.steamReady || model.repairing)
+                    Row(title: "Repair",
+                        detail: model.repairMessage ?? "Something not working? Checks Rosetta, Sikarugir's files, Windows Steam and its graphics layers, and fixes what's wrong, downloading what's needed.") {
+                        Button("Repair") { model.repairWrapper() }.disabled(model.repairing || model.settingUp)
                     }
                     Divider()
                     Row(title: "Restart Wine", detail: model.steamNotice ?? "A game won't start or Steam's window won't open? Quits Steam and every game, then opens Steam again.") {

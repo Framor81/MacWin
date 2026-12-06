@@ -449,28 +449,64 @@ struct LibraryItem: Identifiable, Equatable {
     }
 
     /// Restore any graphics layer (D3DMetal, DXMT, DXVK) missing from the wrapper.
+    /// One click that checks the whole chain and fixes what's wrong, right here: Rosetta, Sikarugir's files,
+    /// Windows Steam, its graphics layers, and a Steam that stopped responding. It only points elsewhere if
+    /// something truly can't be fixed (for example, no internet).
     func repairWrapper() {
         repairing = true
-        repairMessage = "Checking your wrapper…"
-        let prefixID = self.prefixID, paths = self.paths
-        var message = ""
-        work {
-            let app = try wrapper(prefixID: prefixID, paths: paths).app
-            let (repaired, missing) = try repairRenderersDownloadingIfNeeded(app) { line in
-                DispatchQueue.main.async { self.repairMessage = line }
-            }
+        repairMessage = "Checking…"
+        let prefixID = self.prefixID, paths = self.paths, gameRunning = !running.isEmpty, ready = steamReady
+        DispatchQueue.global().async {
+            func say(_ line: String) { DispatchQueue.main.async { self.repairMessage = line } }
             let names = ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"]
             func list(_ ids: [String]) -> String { ids.map { names[$0] ?? $0 }.joined(separator: ", ") }
-            if !missing.isEmpty {
-                message = "Couldn't restore \(list(missing)), even with a fresh download. Please use Report a Problem below so we can look."
-            } else if !repaired.isEmpty {
-                message = "Restored \(list(repaired)). Your games can use \(repaired.count == 1 ? "it" : "them") now."
-            } else {
-                message = "Everything's in place: D3DMetal, DXMT and DXVK are installed."
+            var fixed: [String] = []
+            var message: String
+            do {
+                if rosettaInstalled() == false {
+                    say("Installing Rosetta. macOS asks for your password…")
+                    try MacWinKit.installRosetta()
+                    fixed.append("installed Rosetta")
+                }
+                if !missingSikarugirFiles().isEmpty {
+                    try downloadSikarugirFiles(say: say)
+                    fixed.append("downloaded Sikarugir's files")
+                }
+                guard ready else {
+                    // No working Windows Steam yet: finish setup, which also checks the graphics layers.
+                    DispatchQueue.main.async {
+                        self.repairing = false
+                        self.repairMessage = "Windows Steam wasn't set up, so Repair is finishing setup."
+                        self.page = .setup
+                        self.setUp()
+                    }
+                    return
+                }
+                let w = try wrapper(prefixID: prefixID, paths: paths)
+                let (repaired, missing) = try repairRenderersDownloadingIfNeeded(w.app, say: say)
+                if !repaired.isEmpty { fixed.append("restored \(list(repaired))") }
+                if !gameRunning && steamRunning(w.prefix) && !steamUIRunning() {
+                    say("Restarting Steam…")
+                    _ = try stopPrefix(prefixID, paths: paths, wait: 2)
+                    fixed.append("restarted Steam, which had stopped responding")
+                }
+                if !missing.isEmpty {
+                    message = "Couldn't restore \(list(missing)), even after downloading it. Please use Report a Problem below so we can look."
+                } else if fixed.isEmpty {
+                    message = "Everything's in place: Rosetta, Sikarugir, Windows Steam and its graphics layers."
+                } else {
+                    let summary = fixed.joined(separator: ", ")
+                    message = "Fixed: " + summary.prefix(1).uppercased() + summary.dropFirst() + "."
+                }
+            } catch {
+                message = "Repair stopped: \(error) Click Repair to try again."
             }
-        } done: { ok in
-            self.repairing = false
-            self.repairMessage = ok ? message : nil
+            DispatchQueue.main.async {
+                self.repairing = false
+                self.repairMessage = message
+                self.checkRosetta()
+                self.refresh()
+            }
         }
     }
 
