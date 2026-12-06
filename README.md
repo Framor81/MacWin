@@ -62,13 +62,14 @@ macwin list
 
 [Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/README.md)
 
-## What's new in 0.2.7
+## What's new in 0.2.8
 
-- Graphics files (D3DMetal, DXMT, DXVK) download and fix themselves, no clicks needed
-- One-click **Repair** checks and fixes Rosetta, Sikarugir, Steam and graphics
-- Report a Problem keeps what you type and includes your Mac model and memory
+- **Diagnose** a game and copy the results for Discord
+- **Repair** shows each check and fixes the Wine engine too
+- **Fresh Setup** and **Uninstall** in Settings, keeping your games
+- MECCHA CHAMELEON's "DirectX 12 is not supported" fixed
 
-[Full 0.2.7 notes](docs/releases/v0.2.7.md) · [All release notes](docs/releases/README.md)
+[Full 0.2.8 notes](docs/releases/v0.2.8.md) · [All release notes](docs/releases/README.md)
 
 ## Legal
 
