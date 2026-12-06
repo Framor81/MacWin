@@ -30,13 +30,17 @@ public struct ProfileDraft: Equatable {
     /// Steam's in-game overlay (Shift+Tab). Off blocks it from loading into the game, which can fix
     /// mouse or keyboard trouble under Wine; Steam's own window still works for invites.
     public var steamOverlay: Bool
+    /// Metal's frame-rate overlay (MTL_HUD_ENABLED=1).
+    public var fpsOverlay: Bool
+    /// Full Retina resolution: sharper, slower; some games then show small menus.
+    public var retina: Bool
     var env: JSONValue?
     var fixes: [JSONValue]
 
     public static func == (a: ProfileDraft, b: ProfileDraft) -> Bool {
         a.id == b.id && a.name == b.name && a.appIDs.elementsEqual(b.appIDs, by: { $0 == $1 }) && a.program == b.program
             && a.renderer == b.renderer && a.arguments == b.arguments && a.tip == b.tip && a.result == b.result
-            && a.steamOverlay == b.steamOverlay
+            && a.steamOverlay == b.steamOverlay && a.fpsOverlay == b.fpsOverlay && a.retina == b.retina
     }
 
     /// Settings for a game MacWin has no profile for yet: start its program with D3DMetal, which most games need.
@@ -50,6 +54,8 @@ public struct ProfileDraft: Equatable {
         self.tip = ""
         self.result = .notTested
         self.steamOverlay = true
+        self.fpsOverlay = false
+        self.retina = false
         self.env = nil
         self.fixes = []
     }
@@ -71,6 +77,8 @@ public struct ProfileDraft: Equatable {
         }
         env = profile.launch?["env"]
         steamOverlay = !overlayBlocked(profile.env["WINEDLLOVERRIDES"])
+        fpsOverlay = profile.fpsOverlay
+        retina = profile.retina
         fixes = profile.fixes
     }
 
@@ -93,6 +101,7 @@ public struct ProfileDraft: Equatable {
         if !args.isEmpty { launch.append(("arguments", .array(args))) }
         if let renderer { launch.append(("renderer", .string(renderer))) }
         if let env = launchEnv() { launch.append(("env", env)) }
+        if retina { launch.append(("retina", .bool(true))) }
         var pairs: [(String, JSONValue)] = [
             ("id", .string(id)), ("name", .string(name)),
             ("steam_app_ids", .object(appIDs.map { ($0.0, .int($0.1)) })),
@@ -110,7 +119,8 @@ public struct ProfileDraft: Equatable {
     func launchEnv() -> JSONValue? {
         var pairs = env?.objectPairs ?? []
         let existing = pairs.first { $0.0 == "WINEDLLOVERRIDES" }?.1.string
-        pairs.removeAll { $0.0 == "WINEDLLOVERRIDES" }
+        pairs.removeAll { $0.0 == "WINEDLLOVERRIDES" || $0.0 == "MTL_HUD_ENABLED" }
+        if fpsOverlay { pairs.append(("MTL_HUD_ENABLED", .string("1"))) }
         let overrides = withOverlay(existing, blocked: !steamOverlay)
         if !overrides.isEmpty { pairs.append(("WINEDLLOVERRIDES", .string(overrides))) }
         return pairs.isEmpty ? nil : .object(pairs)
@@ -131,7 +141,7 @@ public struct ProfileDraft: Equatable {
     public func shareURL(macOS: String = macOSVersion()) -> URL {
         let start = program.map { "Starts `\($0)` directly" } ?? "Starts through Steam"
         let graphics = renderer.map { "graphics: \($0)" } ?? "graphics: Wine's default"
-        let args = (arguments.isEmpty ? "" : ", launch options: `\(arguments)`") + (steamOverlay ? "" : ", Steam overlay off")
+        let args = (arguments.isEmpty ? "" : ", launch options: `\(arguments)`") + (steamOverlay ? "" : ", Steam overlay off") + (retina ? ", Retina on" : "")
         let fields: [(String, String)] = [
             ("template", "game_profile.yml"),
             ("title", "[Profile] \(name)"),

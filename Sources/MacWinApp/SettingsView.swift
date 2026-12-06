@@ -48,7 +48,7 @@ struct SettingsView: View {
                         detail: (model.repairing ? nil : model.repairMessage) ?? "Something not working? Checks Rosetta, Sikarugir's files, Windows Steam, its Wine engine and graphics layers, and fixes what's wrong, downloading what's needed.") {
                         Button(model.repairing ? "Repairing…" : "Repair") { model.repairWrapper() }.disabled(model.repairing || model.settingUp)
                     }
-                    if !model.repairSteps.isEmpty { RepairChecklist(steps: model.repairSteps) }
+                    if !model.repairSteps.isEmpty { Checklist(steps: model.repairSteps) }
                     Divider()
                     Row(title: "Restart Wine", detail: model.steamNotice ?? "A game won't start or Steam's window won't open? Quits Steam and every game, then opens Steam again.") {
                         Button("Restart Wine") { model.restartWine() }.disabled(!model.steamReady)
@@ -128,45 +128,6 @@ private struct Row<Actions: View>: View {
             }
             Spacer(minLength: 12)
             HStack(spacing: 8) { actions() }
-        }
-    }
-}
-
-/// Repair's checks: "3/6", each with what it found.
-private struct RepairChecklist: View {
-    let steps: [RepairStep]
-
-    var body: some View {
-        let done = steps.filter { $0.state != .waiting && $0.state != .checking }.count
-        VStack(alignment: .leading, spacing: 8) {
-            Text(done == steps.count ? "\(done)/\(steps.count) checks done" : "Check \(min(done + 1, steps.count))/\(steps.count)")
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(steps) { step in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    icon(step.state).frame(width: 16)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(step.id + 1). \(step.title)").font(.callout.weight(.medium))
-                            .foregroundStyle(step.state == .waiting ? .secondary : .primary)
-                        if !step.detail.isEmpty {
-                            Text(step.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-        .animation(.easeOut(duration: 0.2), value: steps)
-    }
-
-    @ViewBuilder func icon(_ state: RepairStep.State) -> some View {
-        switch state {
-        case .waiting: Image(systemName: "circle").foregroundStyle(.tertiary)
-        case .checking: ProgressView().controlSize(.mini)
-        case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .fixed: Image(systemName: "wrench.and.screwdriver.fill").foregroundStyle(.teal)
-        case .problem: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         }
     }
 }

@@ -121,6 +121,7 @@ public func formatDiagnosis(_ name: String, _ diagnosis: Diagnosis, log: URL?) -
 public enum GraphicsInUse: String, Equatable {
     case d3dmetal = "D3DMetal", dxmt = "DXMT", dxvk = "DXVK"
     case wine = "Wine's own graphics (wined3d)"
+    case gameFolder = "graphics files in the game's own folder"
     case unknown = "not checked yet"
 
     public init(renderer: String?) {
@@ -133,6 +134,13 @@ public func graphicsInUse(pids: [Int32], run: ([String]) -> String = { run($0).o
     var sawWined3d = false
     for pid in pids {
         let files = run(["/usr/sbin/lsof", "-Fn", "-p", String(pid)])
+        // Direct3D DLLs loaded from anywhere but Wine's system folders or a layer override the layer.
+        let appLocal = files.split(separator: "\n").contains { line in
+            let path = line.lowercased()
+            return overridingDLLs.contains { path.hasSuffix("/" + $0) }
+                && !path.contains("/system32/") && !path.contains("/syswow64/") && !path.contains("/renderer/") && !path.contains("/lib/wine/")
+        }
+        if appLocal { return .gameFolder }
         if files.contains("/renderer/d3dmetal/") { return .d3dmetal }
         if files.contains("/renderer/dxmt/") { return .dxmt }
         if files.contains("/renderer/dxvk/") { return .dxvk }

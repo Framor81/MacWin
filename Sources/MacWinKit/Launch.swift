@@ -312,6 +312,9 @@ public func launchProfile(_ profile: GameProfile, prefixID: String = defaultPref
     }
     var env = command.env
     env.update(extraEnv)
+    if dryRun.runnerName != nil, let wine = command.argv.first, wine.hasSuffix("/bin/wine") {
+        setRetinaMode(profile.retina, prefix: dryRun.prefix.path, wine: wine, env: env)
+    }
     let pid = try spawnDetached(command.argv, env: env.dictionary, cwd: command.cwd, log: command.logPath)
     return try finish(LaunchSummary(profileID: profile.id, prefixID: prefixID, runner: dryRun.runnerName ?? "unknown",
                                     appID: profile.primaryAppID, command: command.argv, cwd: command.cwd.path,

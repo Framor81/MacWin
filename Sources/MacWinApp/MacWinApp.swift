@@ -41,6 +41,9 @@ struct MacWinApp: App {
                 Button("Game Settings…") { model.settingsItem = model.selected }
                     .keyboardShortcut("i", modifiers: .command)
                     .disabled(model.selected?.installed != true)
+                Button("Diagnose…") { if let item = model.selected { model.diagnose(item) } }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                    .disabled(model.selected?.installed != true)
             }
             CommandMenu("Steam") {
                 Button("Open Windows Steam") { model.openSteamWindow() }.disabled(!model.steamReady)
@@ -121,6 +124,9 @@ struct RootView: View {
         }
         .sheet(isPresented: Binding(get: { model.addingGame }, set: { model.addingGame = $0 })) {
             AddGameSheet(model: model).background(SurfaceStyle())
+        }
+        .sheet(item: Binding(get: { model.diagnosing }, set: { model.diagnosing = $0 })) { item in
+            DiagnoseSheet(model: model, item: item).background(SurfaceStyle())
         }
         .sheet(item: Binding(get: { model.settingsItem }, set: { model.settingsItem = $0 })) { item in
             GameSettingsSheet(model: model, item: item).background(SurfaceStyle())

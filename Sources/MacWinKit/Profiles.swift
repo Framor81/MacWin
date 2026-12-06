@@ -29,6 +29,20 @@ public struct GameProfile {
     /// Short notes for players, such as "Play in fullscreen".
     public var notes: [String] { riskNotes.compactMap(\.string) }
     public var steamRequired: Bool { launchValue("steam_required")?.truthy ?? true }
+    /// Draw at the screen's full Retina resolution: sharper, slower.
+    public var retina: Bool { launchValue("retina")?.truthy ?? false }
+    /// Metal's performance overlay (frame rate and frame time) in the game's corner.
+    public var fpsOverlay: Bool { env["MTL_HUD_ENABLED"] == "1" }
+
+    /// The same game started with another graphics layer, for trying one without saving it.
+    public func with(renderer: String?) -> GameProfile {
+        var pairs = launch?.objectPairs ?? []
+        pairs.removeAll { $0.0 == "renderer" }
+        if let renderer { pairs.append(("renderer", .string(renderer))) }
+        return GameProfile(id: id, name: name, steamAppIDs: steamAppIDs, nativeMacOS: nativeMacOS,
+                           listedWindowsRequirement: listedWindowsRequirement, preferredBackend: preferredBackend,
+                           graphics: graphics, riskNotes: riskNotes, status: status, launch: .object(pairs), fixes: fixes)
+    }
 
     /// Extra environment variables a profile sets, such as WINEDLLOVERRIDES.
     public var env: Env {
@@ -167,7 +181,7 @@ public func validateProfileData(_ data: JSONValue, _ path: String) throws {
     if compatibility["graphics"]?.array == nil { throw MacWinError("\(path): compatibility.graphics must be a list") }
     if let launch = data["launch"] {
         guard let pairs = launch.objectPairs else { throw MacWinError("\(path): launch must be an object when present") }
-        let launchKeys: Set<String> = ["steam_required", "default_executable", "arguments", "renderer", "env"]
+        let launchKeys: Set<String> = ["steam_required", "default_executable", "arguments", "renderer", "env", "retina"]
         for (key, _) in pairs where !launchKeys.contains(key) {
             throw MacWinError("\(path): unknown launch setting '\(key)'. Allowed: \(launchKeys.sorted().joined(separator: ", ")).")
         }

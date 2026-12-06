@@ -28,7 +28,8 @@ struct LibraryView: View {
     private func grid(_ items: [LibraryItem]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
             ForEach(items) { item in
-                CoverCard(item: item, selected: item.id == model.selected?.id, running: model.running[item.id] != nil)
+                CoverCard(item: item, selected: item.id == model.selected?.id, running: model.running[item.id] != nil,
+                          starting: model.launching[item.id] != nil || (model.busy.contains(item.id) && model.running[item.id] == nil))
                     .onTapGesture { model.selection = item.id }
                     .onTapGesture(count: 2) { if item.installed && model.running[item.id] == nil && model.launching[item.id] == nil { model.play(item.profile) } }
                     .contextMenu { GameMenu(model: model, item: item) }
@@ -182,9 +183,17 @@ struct Hero: View {
                             Label(warning, systemImage: "exclamationmark.triangle.fill")
                                 .font(.callout).foregroundStyle(.orange).lineLimit(3).frame(maxWidth: 420, alignment: .leading)
                         }
-                        if model.running[item.id] != nil {
-                            Label("Running", systemImage: "circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
-                                .symbolEffect(.pulse)
+                        if let failure = model.failure[item.id] {
+                            FailureHelp(model: model, item: item, message: failure)
+                        } else if model.running[item.id] != nil {
+                            HStack(spacing: 10) {
+                                Label(runningText, systemImage: "circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
+                                    .symbolEffect(.pulse)
+                                if let tried = model.trying[item.id] {
+                                    Button("Keep \(GraphicsInUse(renderer: tried).rawValue) for this game") { model.keepTriedRenderer(item) }
+                                        .controlSize(.small)
+                                }
+                            }
                         } else if let status = model.status[item.id] {
                             Text(status).font(.callout).foregroundStyle(.white.opacity(0.85))
                         } else if let started = model.launching[item.id] {
@@ -214,12 +223,45 @@ struct Hero: View {
         .frame(height: 320)
         .clipped()
     }
+
+    /// "Running on D3DMetal" once the graphics check has looked.
+    var runningText: String {
+        switch model.graphicsInUse[item.id] {
+        case nil, .unknown?: return "Running"
+        case let used?: return "Running on \(used.rawValue)"
+        }
+    }
+}
+
+/// Shown when a game closed by itself right after starting: what to try next.
+struct FailureHelp: View {
+    let model: AppModel
+    let item: LibraryItem
+    let message: String
+
+    var body: some View {
+        let other = model.alternativeRenderer(item.profile)
+        VStack(alignment: .leading, spacing: 8) {
+            Label(message, systemImage: "exclamationmark.triangle.fill").font(.callout.weight(.medium)).foregroundStyle(.orange)
+                .frame(maxWidth: 460, alignment: .leading)
+            HStack(spacing: 8) {
+                Button("Restart Wine") { model.failure[item.id] = nil; model.restartWine() }
+                    .help("Quits Steam and every game, then opens Steam again. Then click Play.")
+                Button("Try \(GraphicsInUse(renderer: other).rawValue)") { model.play(item.profile, tryRenderer: other) }
+                    .help("Starts the game once with another graphics layer, without changing its settings")
+                Button("Diagnose…") { model.diagnose(item) }
+                Button("Dismiss") { model.failure[item.id] = nil }.buttonStyle(.plain).foregroundStyle(.white.opacity(0.7))
+            }
+            .controlSize(.small)
+        }
+    }
 }
 
 struct CoverCard: View {
     let item: LibraryItem
     let selected: Bool
     var running = false
+    var starting = false
     @State private var hovering = false
 
     var body: some View {
@@ -241,6 +283,7 @@ struct CoverCard: View {
                 .opacity(item.installed ? 1 : 0.55)
                 if !item.installed { Pill(text: "Not installed", color: .black, onDark: true).padding(8) }
                 if running { Pill(text: "● Running", color: .green, onDark: true).padding(8) }
+                else if starting { Pill(text: "Starting…", color: .blue, onDark: true).padding(8) }
             }
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? accent : .clear, lineWidth: 3))
             .shadow(color: .black.opacity(hovering ? 0.35 : 0.18), radius: hovering ? 12 : 5, y: hovering ? 6 : 3)
@@ -271,6 +314,7 @@ struct GameMenu: View {
         }
         if item.installed { Button("Game Settings…") { model.settingsItem = item } }
         if !item.profile.fixes.isEmpty { Button("Fixes…") { model.fixesGame = item.profile } }
+        if item.installed { Button("Diagnose…") { model.diagnose(item) } }
         if item.installed { Button("Report a Problem…") { model.reportProblem(item.profile) } }
         Divider()
         Button("Stop Everything") { model.stopEverything() }

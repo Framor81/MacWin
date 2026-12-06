@@ -75,6 +75,9 @@ A list of short notes players need, shown alongside the game. Detailed test note
 | `arguments` | Arguments for the executable, such as `["-d3d12"]`. |
 | `renderer` | Sikarugir renderer to load: `d3dmetal`, `dxmt` or `dxvk` (lowercase). Check it with `macwin diagnose <id>`. |
 | `env` | Extra environment variables, such as `{"WINEDLLOVERRIDES": "xinput1_3=n,b"}`. Applied last. |
+| `retina` | `true` draws at the screen's full Retina resolution (Wine's RetinaMode, set right before the game starts). Sharper, slower. Game Settings → Retina resolution. |
+
+Game Settings → Show frame rate adds `"MTL_HUD_ENABLED": "1"` to `env`, which turns on Metal's performance overlay.
 
 ## `fixes`
 

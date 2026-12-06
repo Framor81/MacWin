@@ -87,6 +87,17 @@ struct LibraryItem: Identifiable, Equatable {
     var busy: Set<String> = []
     var running: [String: [Int32]] = [:]  // game id → its Wine processes
     var launching: [String: Date] = [:]   // Play was clicked; waiting for the game to appear
+    var runningSince: [String: Date] = [:]  // when each running game appeared
+    private var goneSince: [String: Date] = [:]  // a running game disappeared; confirmed gone after a few seconds
+    private var stopping: Set<String> = []   // closed on purpose, so not a crash
+    var failure: [String: String] = [:]     // game id → it closed by itself right after starting
+    var trying: [String: String] = [:]      // game id → graphics layer being tried just this once
+    var graphicsInUse: [String: GraphicsInUse] = [:]  // what the running game really uses
+    var preflight: [PreflightIssue] = preflightIssues()  // Apple silicon, disk space, macOS; refreshed on each check
+    var diagnosing: LibraryItem?            // the Diagnose sheet is open for this game
+    var diagnosisSteps: [CheckStep] = []
+    var diagnosisVerdict: String?
+    var diagnosisText = ""
 
     var settingUp = false
     var setupStep = 0
@@ -147,6 +158,7 @@ struct LibraryItem: Identifiable, Equatable {
                 self.running = running
                 if self.profileProblems != problems { self.profileProblems = problems }
                 for id in running.keys { self.launching[id] = nil; self.status[id] = nil }
+                self.noticeExits(running)
                 for id in running.keys where !self.graphicsChecked.contains(id) {
                     self.graphicsChecked.insert(id)
                     self.checkGraphics(id)
@@ -157,6 +169,7 @@ struct LibraryItem: Identifiable, Equatable {
                     if self.stuckGame == nil { self.stuckGame = self.library.first { $0.id == id } }
                 }
                 self.loaded = true
+                if !ready { self.preflight = preflightIssues() }
                 if steam == .signedIn && self.steamNotice == "Starting Steam in the background…" { self.steamNotice = nil }
                 self.ensureGraphicsIfNeeded()
                 self.startSteamEarlyIfWanted()
@@ -206,7 +219,12 @@ struct LibraryItem: Identifiable, Equatable {
     }
 
     /// Make sure Windows Steam is open and signed in, then start the game.
-    func play(_ game: GameProfile) {
+    /// `tryRenderer` starts the game with another graphics layer just this once, without saving it.
+    func play(_ base: GameProfile, tryRenderer: String? = nil) {
+        let game = tryRenderer.map { base.with(renderer: $0) } ?? base
+        if let tryRenderer { trying[game.id] = tryRenderer } else { trying[game.id] = nil }
+        failure[game.id] = nil
+        graphicsInUse[game.id] = nil
         graphicsChecked.remove(game.id)
         graphicsWarning[game.id] = nil
         busy.insert(game.id)
@@ -218,6 +236,8 @@ struct LibraryItem: Identifiable, Equatable {
         work {
             // Steam can keep running after its window process dies. Games then fail to start, or misbehave
             // (its overlay still hooks the mouse). With no game running, restart Steam before playing.
+            func stage(_ text: String) { DispatchQueue.main.async { self.status[game.id] = text } }
+            stage("Checking the graphics files…")
             let w = try wrapper(prefixID: prefixID, paths: paths)
             let prefix = w.prefix
             if let renderer = game.renderer, !rendererComplete(w.app, renderer) {
@@ -233,19 +253,22 @@ struct LibraryItem: Identifiable, Equatable {
                 DispatchQueue.main.async { self.status[game.id] = "Steam stopped responding. Restarting it first…" }
                 _ = try stopPrefix(prefixID, paths: paths, wait: 2)
             }
+            stage(steamSignedIn(prefix) ? "Steam is ready…" : "Starting Steam. Sign in there if it asks…")
             try signIn(prefixID: prefixID, paths: paths, timeout: 600)
-            DispatchQueue.main.async { self.status[game.id] = nil }
+            stage("Starting \(game.name)…")
             let result = try launchProfile(game, prefixID: prefixID, paths: paths, say: { _ in })
             if let blocker = result.summary.blockers.first { throw MacWinError(blocker) }
         } done: { ok in
             self.busy.remove(game.id)
             self.launching[game.id] = ok ? Date() : nil  // the 2-minute wait for the game starts now
+            if ok { self.status[game.id] = nil }
         }
     }
 
     /// Close just this game (not Steam): ask politely, then force it after a few seconds.
     func stop(_ game: GameProfile) {
         guard let pids = running[game.id] else { return }
+        stopping.insert(game.id)
         busy.insert(game.id)
         status[game.id] = "Closing…"
         work {
@@ -354,7 +377,7 @@ struct LibraryItem: Identifiable, Equatable {
     var installingRosetta = false
     var repairMessage: String?  // what Settings' Repair did, or is doing
     var repairing = false
-    var repairSteps: [RepairStep] = []  // Repair's checks, as they run and what each found
+    var repairSteps: [CheckStep] = []  // Repair's checks, as they run and what each found
     var update: UpdateState = .checking
     var showingUpdate = false
 
@@ -374,17 +397,20 @@ struct LibraryItem: Identifiable, Equatable {
     /// A few seconds after a game appears, see which graphics layer it's really using. If it isn't the one its
     /// settings ask for (most often: D3DMetal didn't load and Wine fell back to its own graphics), say so.
     func checkGraphics(_ id: String) {
-        guard let profile = library.first(where: { $0.id == id })?.profile else { return }
+        guard let base = library.first(where: { $0.id == id })?.profile else { return }
+        let profile = trying[id].map { base.with(renderer: $0) } ?? base
         let paths = self.paths
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
             guard let pids = self.running[id] else { return }
             DispatchQueue.global().async {
-                let inUse = graphicsInUse(pids: pids)
+                let inUse = MacWinKit.graphicsInUse(pids: pids)
                 guard inUse != .unknown else { return }
                 saveGraphicsInUse(inUse, profileID: id, paths: paths)
+                DispatchQueue.main.async { self.graphicsInUse[id] = inUse }
                 let expected = GraphicsInUse(renderer: profile.renderer)
                 let warning: String? = inUse == expected ? nil
-                    : inUse == .wine ? "\(expected.rawValue) didn't load, so the game is using Wine's own graphics. Use Report a Problem in the ⋯ menu."
+                    : inUse == .wine ? "\(expected.rawValue) didn't load, so the game is using Wine's own graphics. Try Diagnose in the ⋯ menu."
+                    : inUse == .gameFolder ? "Graphics files in the game's own folder are loading instead of \(expected.rawValue). Diagnose in the ⋯ menu names them."
                     : "The game is using \(inUse.rawValue), not \(expected.rawValue) as its settings ask. Check ⋯ → Fixes for an app-local copy."
                 DispatchQueue.main.async { self.graphicsWarning[id] = warning }
             }
@@ -485,11 +511,11 @@ struct LibraryItem: Identifiable, Equatable {
     func repairWrapper() {
         repairing = true
         repairMessage = nil
-        repairSteps = RepairStep.all
+        repairSteps = CheckStep.make(["Rosetta", "Sikarugir's files", "Windows Steam", "Wine engine", "Graphics layers", "Tested versions", "Steam responding"])
         let prefixID = self.prefixID, paths = self.paths, gameRunning = !running.isEmpty, ready = steamReady
         DispatchQueue.global().async {
             var current = 0
-            func set(_ index: Int, _ state: RepairStep.State, _ detail: String) {
+            func set(_ index: Int, _ state: CheckStep.State, _ detail: String) {
                 DispatchQueue.main.async {
                     guard index < self.repairSteps.count else { return }
                     self.repairSteps[index].state = state
@@ -616,6 +642,169 @@ struct LibraryItem: Identifiable, Equatable {
                     if alert.runModal() == .alertFirstButtonReturn { self.freshSetup(confirm: false, keepSteam: true) }
                 }
             }
+        }
+    }
+
+    /// A game that closes by itself within 45 seconds of appearing most likely crashed while starting. Wait a few
+    /// seconds before deciding, since some games restart themselves once.
+    private func noticeExits(_ running: [String: [Int32]]) {
+        let now = Date()
+        for id in running.keys {
+            if runningSince[id] == nil { runningSince[id] = now }
+            goneSince[id] = nil
+        }
+        for (id, started) in runningSince where running[id] == nil {
+            guard let gone = goneSince[id] else { goneSince[id] = now; continue }
+            guard now.timeIntervalSince(gone) >= 5 else { continue }
+            runningSince[id] = nil
+            goneSince[id] = nil
+            graphicsInUse[id] = nil
+            if stopping.remove(id) != nil { trying[id] = nil; continue }
+            let lasted = Int(gone.timeIntervalSince(started))
+            if lasted < 45, let item = library.first(where: { $0.id == id }) {
+                let layer = GraphicsInUse(renderer: trying[id] ?? item.profile.renderer).rawValue
+                failure[id] = "\(item.profile.name) closed by itself after \(max(lasted, 1)) seconds, using \(layer)."
+            }
+            trying[id] = nil
+        }
+    }
+
+    /// The graphics layer to suggest trying when a game fails with its own.
+    func alternativeRenderer(_ profile: GameProfile) -> String { (trying[profile.id] ?? profile.renderer) == "d3dmetal" ? "dxmt" : "d3dmetal" }
+
+    /// Keep the graphics layer that was tried just this once, in Game Settings.
+    func keepTriedRenderer(_ item: LibraryItem) {
+        guard let renderer = trying[item.id] else { return }
+        var draft = item.tested ? ProfileDraft(item.profile)
+            : ProfileDraft(appID: item.profile.primaryAppID, name: item.profile.name, programs: programs(for: item.profile))
+        draft.renderer = renderer
+        do { try saveSettings(draft, play: false); trying[item.id] = nil } catch { self.error = "\(error)" }
+    }
+
+    /// Diagnose: check a game's settings, files and Wine, start it, and watch which graphics layer it uses and
+    /// whether it stays open. Ends with a plain verdict and a summary to paste into Discord.
+    func diagnose(_ item: LibraryItem) {
+        diagnosing = item
+        diagnosisVerdict = nil
+        diagnosisText = ""
+        diagnosisSteps = CheckStep.make(["Game settings", "Graphics files", "Game folder", "Wine engine", "Start the game", "Graphics in use", "Stays open"])
+        let game = item.profile, id = item.id, prefixID = self.prefixID, paths = self.paths
+        Task { @MainActor in
+            var lines: [DiagnosisLine] = []
+            var verdict: String?
+            func begin(_ i: Int, _ detail: String) async {
+                diagnosisSteps[i].state = .checking
+                diagnosisSteps[i].detail = detail
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            func done(_ i: Int, _ ok: Bool?, _ detail: String, fix: String? = nil) {
+                diagnosisSteps[i].state = ok == true ? .ok : ok == false ? .problem : .info
+                diagnosisSteps[i].detail = detail
+                lines.append(DiagnosisLine(ok: ok, title: diagnosisSteps[i].title, detail: detail))
+                if ok == false, verdict == nil { verdict = fix }
+            }
+            func background<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T { await Task.detached { body() }.value }
+            func finish(_ setup: String) {
+                for i in diagnosisSteps.indices where diagnosisSteps[i].state == .waiting { diagnosisSteps[i].state = .info; diagnosisSteps[i].detail = "Skipped" }
+                let text = verdict ?? "Everything checked out: the right graphics layer loaded and the game stayed open. If something still goes wrong in game, copy this and share it."
+                diagnosisVerdict = text
+                diagnosisText = MacWinKit.diagnosisText(game: game.name, lines: lines, verdict: text, setup: setup)
+            }
+
+            await begin(0, "Reading this game's settings…")
+            guard let w = await background({ try? wrapper(prefixID: prefixID, paths: paths) }) else {
+                done(0, false, "Windows Steam isn't set up.", fix: "Finish Setup first.")
+                return finish("no wrapper")
+            }
+            let setup = await background { wrapperDescription(w.app) }
+            let program = game.defaultExecutable.flatMap { rel in item.installDir.map { $0 / rel } }
+            let expected = GraphicsInUse(renderer: game.renderer)
+            let settings = "\(expected.rawValue), " + (game.defaultExecutable.map { "starts \($0)" } ?? "starts through Steam")
+                + (hasOwnSettings(id) ? " (your own Game Settings)" : " (MacWin's settings)")
+            if let program, !program.exists {
+                done(0, false, settings + ". Its program is missing.",
+                     fix: "The game's program isn't where its settings say. Pick it again in Game Settings, or verify the game's files in Steam.")
+            } else { done(0, true, settings) }
+
+            await begin(1, "Checking the graphics layer's files…")
+            if let renderer = game.renderer {
+                let ok = await background { () -> Bool in
+                    rendererComplete(w.app, renderer)
+                        || (try? repairRenderersDownloadingIfNeeded(w.app, say: { _ in }))?.stillMissing.contains(renderer) == false
+                }
+                done(1, ok, ok ? "\(expected.rawValue)'s files are all there" : "\(expected.rawValue)'s files are missing, even after downloading",
+                     fix: "\(expected.rawValue) is missing from your wrapper. Run Repair in Settings; if it can't restore it, Fresh Setup.")
+            } else { done(1, nil, "Uses Wine's own graphics, nothing to check") }
+
+            await begin(2, "Looking for graphics files next to the game…")
+            let undone = await background { undoRetiredFixes(game, prefixID: prefixID, paths: paths) }
+            let stray = program.map(appLocalGraphicsDLLs) ?? []
+            if !stray.isEmpty {
+                done(2, false, stray.joined(separator: ", ") + " next to the game load instead of \(expected.rawValue)",
+                     fix: "\(stray.joined(separator: ", ")) in the game's folder override \(expected.rawValue). They usually come from a mod or an old fix: "
+                        + "move them out of the folder (⋯ → Show Game Folder), or verify the game's files in Steam.")
+            } else {
+                done(2, true, undone.isEmpty ? "No stray graphics files" : "Undid an old fix that overrode the graphics: " + undone.joined(separator: "; "))
+            }
+
+            await begin(3, "Starting Wine to check the engine…")
+            let engine = await background { engineProblem(w.app) }
+            let versions = await background { wrapperVersions(w.app) }
+            if let engine {
+                done(3, false, engine, fix: "Wine itself is broken. Run Repair in Settings; it replaces the engine and keeps your games.")
+            } else if let difference = versions.difference {
+                done(3, false, "Works, but not the tested set: \(difference)",
+                     fix: "Your Windows Steam isn't on the versions games are tested with. Run Repair and choose Rebuild; it keeps your games.")
+            } else { done(3, true, "Wine \(shortEngine(testedEngineVersion)) starts; tested versions") }
+
+            await begin(4, running[id] != nil ? "Already running" : "Starting the game. It opens in its own window…")
+            if running[id] == nil {
+                play(game)
+                let start = Date()
+                while running[id] == nil && Date().timeIntervalSince(start) < 150 {
+                    try? await Task.sleep(for: .seconds(1))
+                    if launching[id] == nil && !busy.contains(id) && running[id] == nil && Date().timeIntervalSince(start) > 5 { break }
+                }
+            }
+            guard let appeared = runningSince[id] ?? (running[id] != nil ? Date() : nil) else {
+                let errors = await background { logErrors(latestLogPath(id, paths)) }
+                done(4, false, "The game didn't start" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
+                     fix: "The game never opened. Try Restart Wine, then Play. If it still doesn't open, share this diagnosis.")
+                return finish(setup)
+            }
+            done(4, true, "Started")
+
+            await begin(5, "Waiting a few seconds, then checking which graphics layer it loaded…")
+            while Date().timeIntervalSince(appeared) < 12, running[id] != nil { try? await Task.sleep(for: .seconds(1)) }
+            if let pids = running[id] {
+                let inUse = await background { MacWinKit.graphicsInUse(pids: pids) }
+                saveGraphicsInUse(inUse, profileID: id, paths: paths)
+                graphicsInUse[id] = inUse
+                switch inUse {
+                case expected: done(5, true, inUse.rawValue)
+                case .unknown: done(5, nil, "Couldn't tell")
+                case .wine:
+                    done(5, false, "Wine's own graphics, not \(expected.rawValue)",
+                         fix: "\(expected.rawValue) didn't load, so Wine fell back to its own graphics. Run Repair (and Rebuild if it offers), then try again. If it still happens, share this diagnosis.")
+                case .gameFolder:
+                    done(5, false, "Graphics files from the game's own folder",
+                         fix: "Graphics files in the game's folder load instead of \(expected.rawValue). Move them out (⋯ → Show Game Folder) or verify the game's files in Steam.")
+                default:
+                    done(5, false, "\(inUse.rawValue), not \(expected.rawValue)",
+                         fix: "The game used \(inUse.rawValue) instead of \(expected.rawValue). Check Game Settings for this game.")
+                }
+            } else { done(5, nil, "The game closed before it could be checked") }
+
+            await begin(6, "Watching for 20 seconds…")
+            while Date().timeIntervalSince(appeared) < 32, running[id] != nil { try? await Task.sleep(for: .seconds(1)) }
+            if running[id] != nil {
+                done(6, true, "Still running after 30 seconds")
+            } else {
+                let errors = await background { logErrors(latestLogPath(id, paths)) }
+                done(6, false, "Closed after about \(Int(Date().timeIntervalSince(appeared))) seconds" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
+                     fix: "The game closed by itself while starting. Try Restart Wine, then Play; then try \(GraphicsInUse(renderer: alternativeRenderer(game)).rawValue) from the message on the game's page. Share this diagnosis if neither works.")
+            }
+            finish(setup)
         }
     }
 
@@ -828,16 +1017,4 @@ func signIn(prefixID: String, paths: AppPaths, timeout: TimeInterval) throws {
                                          timeout: timeout, say: { _ in }) {
         throw MacWinError(blocker.replacingOccurrences(of: "then launch again", with: "then click Play again"))
     }
-}
-
-/// One of Repair's checks, shown in Settings as it runs.
-struct RepairStep: Identifiable, Equatable {
-    enum State { case waiting, checking, ok, fixed, problem }
-    let id: Int
-    let title: String
-    var state: State = .waiting
-    var detail = ""
-
-    static let all = ["Rosetta", "Sikarugir's files", "Windows Steam", "Wine engine", "Graphics layers", "Tested versions", "Steam responding"]
-        .enumerated().map { RepairStep(id: $0.offset, title: $0.element) }
 }

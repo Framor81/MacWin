@@ -53,6 +53,14 @@ struct GameSettingsSheet: View {
                     Text("Steam overlay")
                     Text("Shift+Tab in game. Turn off if the mouse or keyboard stops working; invites still work from Steam's window.")
                 }
+                Toggle(isOn: $draft.fpsOverlay) {
+                    Text("Show frame rate")
+                    Text("Metal's performance overlay in the corner of the game: frames per second and frame time.")
+                }
+                Toggle(isOn: $draft.retina) {
+                    Text("Retina resolution")
+                    Text("Sharper on Retina screens, but slower, and some games then show tiny menus.")
+                }
                 Picker("How well does it run?", selection: $draft.result) {
                     ForEach(ProfileDraft.Result.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
@@ -61,7 +69,7 @@ struct GameSettingsSheet: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
-            .scrollDisabled(true)
+            .frame(height: 380)  // scrolls, so the sheet fits inside MacWin's window
 
             Text("Most games need their own program and D3DMetal. If a game won't start, try another graphics option. "
                  + "MacWin saves these settings on your Mac; the game's files aren't changed.")

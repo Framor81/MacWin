@@ -13,6 +13,22 @@ struct SetupView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                if !model.steamReady {
+                    ForEach(model.preflight, id: \.title) { issue in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: issue.blocking ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(issue.blocking ? .red : .orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(issue.title).fontWeight(.semibold)
+                                Text(issue.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background((issue.blocking ? Color.red : .orange).opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+
                 VStack(spacing: 0) {
                     StepRow(number: 1, title: "Rosetta 2", state: model.rosetta) {
                         if model.installingRosetta {
@@ -34,7 +50,7 @@ struct SetupView: View {
                         if !model.steamReady {
                             Button("Set Up") { model.setUp() }
                                 .buttonStyle(.borderedProminent)
-                                .disabled(model.settingUp || model.rosetta != .ok("Installed")
+                                .disabled(model.settingUp || model.preflight.contains(where: \.blocking) || model.rosetta != .ok("Installed")
                                           || { if case .ok = model.sikarugir { return false } else { return true } }())
                         }
                     }
