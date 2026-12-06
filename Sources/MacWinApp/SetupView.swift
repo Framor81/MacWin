@@ -14,31 +14,40 @@ struct SetupView: View {
                 }
 
                 VStack(spacing: 0) {
-                    StepRow(number: 1, title: "Sikarugir", state: model.sikarugir) {
-                        if case .needed = model.sikarugir {
+                    StepRow(number: 1, title: "Rosetta 2", state: model.rosetta) {
+                        if model.installingRosetta {
+                            ProgressView().controlSize(.small)
+                        } else if case .needed = model.rosetta {
+                            Button("Install Rosetta") { model.setUpRosetta() }.buttonStyle(.borderedProminent)
+                        }
+                    }
+                    Divider().padding(.leading, 56)
+                    StepRow(number: 2, title: "Sikarugir", state: sikarugirState) {
+                        if model.installingSikarugir != nil {
+                            ProgressView().controlSize(.small)
+                        } else if case .needed = model.sikarugir {
                             if model.creatorInstalled {
                                 Button("Open Sikarugir Creator") { model.openCreator() }
                             } else {
-                                Button("Get Sikarugir") { model.open(sikarugirReleases) }
+                                Button("Install Sikarugir") { model.installSikarugir() }.buttonStyle(.borderedProminent)
                             }
                         }
                     }
                     Divider().padding(.leading, 56)
-                    StepRow(number: 2, title: "Windows Steam", state: model.steamInstalled) {
+                    StepRow(number: 3, title: "Windows Steam", state: model.steamInstalled) {
                         if !model.steamReady {
                             Button("Set Up") { model.setUp() }
                                 .buttonStyle(.borderedProminent)
-                                .disabled(model.settingUp || { if case .ok = model.sikarugir { return false } else { return true } }())
+                                .disabled(model.settingUp || model.rosetta != .ok("Installed")
+                                          || { if case .ok = model.sikarugir { return false } else { return true } }())
                         }
                     }
                     Divider().padding(.leading, 56)
-                    StepRow(number: 3, title: "Sign in to Steam", state: signInState) {
+                    StepRow(number: 4, title: "Sign in to Steam", state: signInState) {
                         if model.steamReady && model.steam != .signedIn {
                             Button(model.steam == .closed ? "Open Steam" : "Show Steam") { model.openSteamWindow() }
                         }
                     }
-                    Divider().padding(.leading, 56)
-                    StepRow(number: 4, title: "Rosetta 2", state: model.rosetta) { EmptyView() }
                 }
                 .padding(.vertical, 6)
                 .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
@@ -54,6 +63,14 @@ struct SetupView: View {
             .padding(32)
             .frame(maxWidth: 720, alignment: .leading)
         }
+    }
+
+    var sikarugirState: CheckState {
+        if let progress = model.installingSikarugir { return .needed(progress) }
+        if case .needed = model.sikarugir, !model.creatorInstalled {
+            return .needed("The free Wine wrapper MacWin builds on. MacWin downloads it from Sikarugir's official GitHub.")
+        }
+        return model.sikarugir
     }
 
     var signInState: CheckState {

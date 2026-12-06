@@ -1,7 +1,7 @@
 import MacWinKit
 import SwiftUI
 
-let sikarugirReleases = "https://github.com/Sikarugir-App/Sikarugir/releases"
+let sikarugirReleases = "https://github.com/Sikarugir-App"  // the project; Creator downloads come from its Creator repository
 let repoURL = "https://github.com/Framor81/MacWin"
 let reportURL = repoURL + "/issues/new?template=compatibility.yml"
 let accent = Color(red: 0.42, green: 0.45, blue: 1.0)

@@ -29,7 +29,7 @@ Tested on an Apple M4 Mac. Every other game in your Windows Steam library shows 
 
 1. [Download MacWin](https://github.com/Framor81/MacWin/releases/latest) (about 1 MB), unzip it and drag it to Applications.
 2. Open it. MacWin isn't notarized yet, so macOS asks once: click **Done**, then **System Settings → Privacy & Security → Open Anyway**.
-3. In **Setup**, install [Sikarugir](https://github.com/Sikarugir-App/Sikarugir/releases) and open it once, then click **Set Up**. About a minute later Windows Steam opens; it updates itself, then asks you to sign in.
+3. In **Setup**, click **Install Rosetta** (if asked) and **Install Sikarugir**; MacWin downloads both from their official sources, nothing to find yourself. Let Sikarugir Creator finish its first download, then click **Set Up**. About a minute later Windows Steam opens; it updates itself, then asks you to sign in.
 4. Install your games in Windows Steam and click **Play** in MacWin's **Library**.
 
 Needs an Apple Silicon Mac with macOS 14 or later. More detail and troubleshooting: [setup guide](docs/isaac-setup.md).

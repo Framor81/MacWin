@@ -105,14 +105,7 @@ struct LibraryItem: Identifiable, Equatable {
     var setupComplete: Bool { steamReady && sikarugir != .checking }
 
     init() {
-        DispatchQueue.global().async {
-            let rosetta = rosettaInstalled()
-            DispatchQueue.main.async {
-                self.rosetta = rosetta == false
-                    ? .needed("Not installed yet. macOS offers to install it the first time Windows Steam starts.")
-                    : .ok("Installed")
-            }
-        }
+        checkRosetta()
         refresh()
         // Re-check on its own, so signing in or finishing Creator shows up without a click.
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
@@ -336,6 +329,40 @@ struct LibraryItem: Identifiable, Equatable {
         }
         do { try attachSikarugirWrapper(prefixID, wrapper: url, paths) } catch { self.error = "\(error)" }
         refresh()
+    }
+
+    var installingSikarugir: String?  // progress while MacWin downloads and installs Creator
+    var installingRosetta = false
+
+    func checkRosetta() {
+        DispatchQueue.global().async {
+            let installed = rosettaInstalled()
+            DispatchQueue.main.async {
+                self.rosetta = installed == false
+                    ? .needed("Apple's translator that Windows programs need. macOS asks for your password to install it.")
+                    : .ok("Installed")
+            }
+        }
+    }
+
+    func setUpRosetta() {
+        installingRosetta = true
+        work { try MacWinKit.installRosetta() } done: { _ in
+            self.installingRosetta = false
+            self.checkRosetta()
+        }
+    }
+
+    /// Download Sikarugir Creator from its official GitHub releases, install it, and open it once.
+    func installSikarugir() {
+        installingSikarugir = "Checking the latest version…"
+        work {
+            let release = try latestCreatorRelease()
+            try installCreator(release, say: { line in DispatchQueue.main.async { self.installingSikarugir = line } })
+        } done: { ok in
+            self.installingSikarugir = nil
+            if ok { self.openCreator() }
+        }
     }
 
     func openCreator() {
