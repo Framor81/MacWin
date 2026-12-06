@@ -62,15 +62,13 @@ macwin list
 
 [Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/README.md)
 
-## What's new in 0.2.6
+## What's new in 0.2.7
 
-- **Settings → Repair** now downloads a missing D3DMetal itself, no extra steps
-- Setup offers Download whenever Sikarugir's files are missing or too old
-- New `macwin repair` command
+- Graphics files (D3DMetal, DXMT, DXVK) download and fix themselves, no clicks needed
+- One-click **Repair** checks and fixes Rosetta, Sikarugir, Steam and graphics
+- Report a Problem keeps what you type and includes your Mac model and memory
 
-Also in 0.2.5: Settings tab, updates from inside MacWin, navy dark mode, Library search and Report a Problem.
-
-[Full 0.2.6 notes](docs/releases/v0.2.6.md) · [All release notes](docs/releases/README.md)
+[Full 0.2.7 notes](docs/releases/v0.2.7.md) · [All release notes](docs/releases/README.md)
 
 ## Legal
 
