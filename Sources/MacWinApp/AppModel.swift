@@ -861,19 +861,42 @@ struct LibraryItem: Identifiable, Equatable {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Uninstall MacWin?"
-        let keepGames: Bool
+        var keepGames = true
+        var removeCustomWrapper = false
         if let custom = customWrapper(prefixID: prefixID, paths: paths) {
-            // Not MacWin's to remove: the person made or attached it, and may use it for more than MacWin.
+            // Not MacWin's to remove unless they say so: they made or attached it, and may use it for more than MacWin.
             alert.informativeText = """
             This removes your Game Settings, logs, preferences and MacWin itself. Everything goes to the Trash.
 
             Your Windows Steam wrapper, \(custom.lastPathComponent), wasn't made by MacWin, so it stays as it is, \
-            with Steam, your sign-in and your games. So do Sikarugir's files.
+            with Steam, your sign-in and your games, unless you choose to remove it too. Sikarugir's files stay.
             """
             alert.addButton(withTitle: "Uninstall")
             alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-            keepGames = true
+            alert.addButton(withTitle: "Also Remove \(custom.lastPathComponent)…")
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: break
+            case .alertThirdButtonReturn:
+                let wrapperAlert = NSAlert()
+                wrapperAlert.alertStyle = .critical
+                wrapperAlert.messageText = "Also remove \(custom.lastPathComponent)?"
+                wrapperAlert.informativeText = """
+                It holds Windows Steam, your sign-in and your games, and anything else you installed in it. \
+                It goes to the Trash with MacWin's files.
+
+                Keep your Steam games and they move to "MacWin Steam Games" in your home folder first.
+                """
+                wrapperAlert.addButton(withTitle: "Remove, Keep My Games")
+                wrapperAlert.addButton(withTitle: "Cancel")
+                wrapperAlert.addButton(withTitle: "Remove Everything")
+                switch wrapperAlert.runModal() {
+                case .alertFirstButtonReturn: keepGames = true
+                case .alertThirdButtonReturn: keepGames = false
+                default: return
+                }
+                removeCustomWrapper = true
+            default: return
+            }
         } else {
             alert.informativeText = """
             This removes Windows Steam's wrapper (Wine, its graphics layers and Steam), the Sikarugir files MacWin \
@@ -896,7 +919,8 @@ struct LibraryItem: Identifiable, Equatable {
         steamNotice = "Uninstalling…"
         DispatchQueue.global().async {
             do {
-                let result = try uninstallMacWin(prefixID: prefixID, paths: paths, keepGames: keepGames, say: { line in
+                let result = try uninstallMacWin(prefixID: prefixID, paths: paths, keepGames: keepGames,
+                                                 removeCustomWrapper: removeCustomWrapper, say: { line in
                     DispatchQueue.main.async { self.steamNotice = line }
                 })
                 if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }

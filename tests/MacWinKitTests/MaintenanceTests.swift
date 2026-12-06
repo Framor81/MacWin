@@ -93,6 +93,18 @@ import Testing
         #expect(template.exists && engine.exists && !kept.exists && !temp.paths.appSupport.exists)
     }
 
+    @Test func uninstallCanRemoveACustomWrapperWhenAsked() throws {
+        let app = try wrapper(madeByMacWin: false)
+        let (template, _) = testedFiles(temp.url / "Sikarugir")
+        temp.write("Sikarugir/Template/\(template.lastPathComponent)/x")
+        let kept = temp.url / "Kept Games"
+        let result = try uninstallMacWin(paths: temp.paths, keepGames: true, removeCustomWrapper: true, keptGames: kept,
+                                         files: temp.url / "Sikarugir", wrappers: temp.url / "Apps", remove: delete, say: { _ in })
+        #expect(result == UninstallResult(keptGames: kept, leftWrapper: nil))
+        #expect(!app.exists && (kept / "common/MECCHA CHAMELEON/game.exe").exists)
+        #expect(template.exists)  // Sikarugir's files came with that wrapper, not from MacWin
+    }
+
     @Test func aWrapperOnADisconnectedDriveIsNeverReplaced() throws {
         let away = URL(fileURLWithPath: "/Volumes/MacWin-Test-Drive-\(UUID().uuidString)/Games/MacWin.app")
         #expect(disconnectedDrive(away) != nil && disconnectedDrive(temp.url / "MacWin.app") == nil)

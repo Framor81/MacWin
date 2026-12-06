@@ -227,10 +227,11 @@ public func customWrapper(prefixID: String = defaultPrefixID, paths: AppPaths = 
 
 /// Remove MacWin's files. With keepGames, Steam's games and their install records move to ~/MacWin Steam Games
 /// first. Everything else goes to the Trash. (The app removes itself afterwards.) A wrapper MacWin didn't make
-/// stays where it is, games and all, and so do Sikarugir's files.
+/// stays where it is, games and all, unless the person chooses `removeCustomWrapper`; Sikarugir's files stay
+/// either way, since they came with that wrapper, not from MacWin.
 @discardableResult
 public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(), keepGames: Bool,
-                            keptGames: URL = keptGamesFolder(), files: URL = sikarugirFiles, wrappers: URL = wrappersDir,
+                            removeCustomWrapper: Bool = false, keptGames: URL = keptGamesFolder(), files: URL = sikarugirFiles, wrappers: URL = wrappersDir,
                             remove: (URL) throws -> Void = moveToTrash, say: (String) -> Void = { print($0) }) throws -> UninstallResult {
     let wrapper = try? wrapperPath(prefixID, paths)
     let custom = customWrapper(prefixID: prefixID, paths: paths)
@@ -238,7 +239,7 @@ public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths 
     _ = try? stopPrefix(prefixID, paths: paths, wait: 2)
     var keptAt: URL?
     // Games live in MacWin's wrapper's Steam, or in the Steam install a stopped Fresh Setup set aside.
-    let ownWrapper = custom == nil ? wrapper : nil
+    let ownWrapper = custom == nil || removeCustomWrapper ? wrapper : nil
     let steams = [ownWrapper.map(sikarugirPrefixPath), keptWindowsSteam(paths)].compactMap { $0 }
         .compactMap { findWindowsSteam($0)?.deletingLastPathComponent() }
     if keepGames, !steams.isEmpty {
@@ -252,5 +253,5 @@ public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths 
     try remove(paths.appSupport)
     try remove(paths.logs)
     removeIfEmpty(wrappers, remove: remove)  // ~/Applications/Sikarugir, if MacWin's wrapper was all it held
-    return UninstallResult(keptGames: keptAt, leftWrapper: custom)
+    return UninstallResult(keptGames: keptAt, leftWrapper: removeCustomWrapper ? nil : custom)
 }
