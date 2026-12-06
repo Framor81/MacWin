@@ -7,9 +7,9 @@ let reportURL = repoURL + "/issues/new?template=compatibility.yml"
 let accent = Color(red: 0.42, green: 0.45, blue: 1.0)
 
 enum Page: String, CaseIterable, Identifiable {
-    case library = "Library", setup = "Setup", about = "About"
+    case library = "Library", setup = "Setup", settings = "Settings", about = "About"
     var id: Self { self }  // List selection matches rows by id, so it must be the Page itself
-    var icon: String { ["Library": "square.grid.2x2.fill", "Setup": "checklist", "About": "info.circle"][rawValue]! }
+    var icon: String { ["Library": "square.grid.2x2.fill", "Setup": "checklist", "Settings": "gearshape", "About": "info.circle"][rawValue]! }
 }
 
 @main
@@ -24,6 +24,9 @@ struct MacWinApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { model.checkForUpdates() }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { model.page = .settings }.keyboardShortcut(",", modifiers: .command)
             }
             CommandGroup(replacing: .newItem) {
                 Button("Add a Game…") { model.addingGame = true }
@@ -47,6 +50,7 @@ struct MacWinApp: App {
                 Button("How to Add a Game…") { model.open(repoURL + "/blob/main/docs/add-a-game.md") }
                 Button("Open My Profiles Folder") { model.openProfilesFolder() }
                 Divider()
+                Button("Release Notes") { model.open(releaseNotesURL(MacWinKit.version)) }
                 Button("Show Logs in Finder") { model.showLogs() }
                 Button("Report a Result…") { model.open(reportURL) }
                 Button("MacWin on GitHub") { model.open(repoURL) }
@@ -57,24 +61,24 @@ struct MacWinApp: App {
 
 struct RootView: View {
     @Bindable var model: AppModel
-    @State private var page: Page? = .library
 
     var body: some View {
         NavigationSplitView {
-            List(Page.allCases, selection: $page) { page in
+            List(Page.allCases, selection: $model.page) { page in
                 Label(page.rawValue, systemImage: page.icon)
                     .badge(page == .setup && !model.steamReady ? Text("!") : nil)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 240)
             .safeAreaInset(edge: .bottom) { SteamStatusCard(model: model).padding(12) }
         } detail: {
-            switch page ?? .library {
-            case .library: LibraryView(model: model, goToSetup: { page = .setup })
+            switch model.page ?? .library {
+            case .library: LibraryView(model: model, goToSetup: { model.page = .setup })
             case .setup: SetupView(model: model)
+            case .settings: SettingsView(model: model)
             case .about: AboutView(model: model)
             }
         }
-        .onChange(of: model.loaded) { if !model.steamReady { page = .setup } }
+        .onChange(of: model.loaded) { if !model.steamReady { model.page = .setup } }
         .alert("Something went wrong", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
             Button("Show Logs") { model.showLogs(); model.error = nil }

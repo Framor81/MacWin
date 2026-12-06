@@ -94,6 +94,7 @@ struct LibraryItem: Identifiable, Equatable {
     var profileProblems: [ProfileProblem] = []
     var settingsItem: LibraryItem?  // the game whose Game Settings sheet is open
     var addingGame = false  // the Add a Game sheet is open
+    var page: Page? = .library  // the sidebar page; menus switch it too
     var steamNotice: String?  // shown under Steam's status while MacWin fixes something
     var stuckGame: LibraryItem?  // a game that was started but never appeared; offers Restart Wine
 
