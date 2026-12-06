@@ -147,6 +147,10 @@ struct LibraryItem: Identifiable, Equatable {
                 self.running = running
                 if self.profileProblems != problems { self.profileProblems = problems }
                 for id in running.keys { self.launching[id] = nil; self.status[id] = nil }
+                for id in running.keys where !self.graphicsChecked.contains(id) {
+                    self.graphicsChecked.insert(id)
+                    self.checkGraphics(id)
+                }
                 for (id, started) in self.launching where Date().timeIntervalSince(started) > 120 {
                     self.launching[id] = nil
                     self.status[id] = "It didn't start. Restart Wine (Steam menu), then click Play again."
@@ -203,6 +207,8 @@ struct LibraryItem: Identifiable, Equatable {
 
     /// Make sure Windows Steam is open and signed in, then start the game.
     func play(_ game: GameProfile) {
+        graphicsChecked.remove(game.id)
+        graphicsWarning[game.id] = nil
         busy.insert(game.id)
         launching[game.id] = Date()
         status[game.id] = steam == .signedIn ? nil : "Opening Steam. Sign in there to continue…"
@@ -361,6 +367,28 @@ struct LibraryItem: Identifiable, Equatable {
     }
 
     private var checkedGraphics = false
+    private var graphicsChecked: Set<String> = []  // games whose current run has been checked
+    var graphicsWarning: [String: String] = [:]    // game id → the game isn't using the layer it should
+
+    /// A few seconds after a game appears, see which graphics layer it's really using. If it isn't the one its
+    /// settings ask for (most often: D3DMetal didn't load and Wine fell back to its own graphics), say so.
+    func checkGraphics(_ id: String) {
+        guard let profile = library.first(where: { $0.id == id })?.profile else { return }
+        let paths = self.paths
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+            guard let pids = self.running[id] else { return }
+            DispatchQueue.global().async {
+                let inUse = graphicsInUse(pids: pids)
+                guard inUse != .unknown else { return }
+                saveGraphicsInUse(inUse, profileID: id, paths: paths)
+                let expected = GraphicsInUse(renderer: profile.renderer)
+                let warning: String? = inUse == expected ? nil
+                    : inUse == .wine ? "\(expected.rawValue) didn't load, so the game is using Wine's own graphics. Use Report a Problem in the ⋯ menu."
+                    : "The game is using \(inUse.rawValue), not \(expected.rawValue) as its settings ask. Check ⋯ → Fixes for an app-local copy."
+                DispatchQueue.main.async { self.graphicsWarning[id] = warning }
+            }
+        }
+    }
 
     /// Once per launch: if the wrapper's graphics layers (D3DMetal, DXMT, DXVK) are missing or only empty
     /// placeholders, get them in the background, downloading Sikarugir's tested files when needed.

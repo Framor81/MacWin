@@ -31,6 +31,12 @@ import Testing
         #expect(!mac.contains(Host.current().localizedName ?? "\u{0}"))  // never the computer's name
     }
 
+    @Test func plusSignsSurviveTheLink() {
+        var c = URLComponents(string: "https://github.com/x/y/issues/new")!
+        c.queryItems = [URLQueryItem(name: "logs", value: "Copy VC++ 2015")]
+        #expect(c.formURL.absoluteString.contains("VC%2B%2B") && !c.formURL.absoluteString.contains("++"))
+    }
+
     @Test func gameReportUsesTheCompatibilityForm() {
         let raft = shipped("raft")
         let url = problemReportURL(game: raft, steam: "Signed in", paths: TempDir().paths, macOS: "15.7")
@@ -39,7 +45,9 @@ import Testing
         #expect(value("template") == "compatibility.yml" && value("game") == "Raft, 648800")
         #expect(value("environment")?.contains("macOS 15.7") == true && value("versions")?.contains("MacWin \(version)") == true)
         #expect(value("environment")?.contains("GB memory") == true)
-        #expect(value("versions")?.contains("starts `Raft.exe`") == true)
+        #expect(value("logs")?.contains("Game settings: starts `Raft.exe`") == true)
+        #expect(value("logs")?.contains("MacWin's built-in settings") == true && value("logs")?.contains("Fixes applied: none") == true)
+        #expect(value("logs")?.contains("Graphics in use at last launch: not checked yet") == true)
         #expect(value("details") == nil)  // left for the person to type in
     }
 }

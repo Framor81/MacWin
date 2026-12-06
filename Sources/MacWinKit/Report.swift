@@ -35,6 +35,20 @@ public func logTail(_ url: URL, lines: Int = 40, maxCharacters: Int = 2500) -> S
     return tail
 }
 
+/// Everything about how MacWin runs this game: its settings and where they come from, the fixes applied,
+/// and which graphics layer it really used last time.
+func gameFacts(_ game: GameProfile, settings: String, prefixID: String, paths: AppPaths) -> String {
+    let own = (userProfileDir(paths) / "\(game.id).json").exists
+    let applied = ((try? planFixes(game, prefixID: prefixID, paths: paths)) ?? []).filter(\.applied).map(\.title)
+    let expected = GraphicsInUse(renderer: game.renderer)
+    let used = lastGraphicsInUse(profileID: game.id, paths: paths)
+    return [
+        "Game settings: \(settings) (\(own ? "their own, saved in Game Settings" : "MacWin's built-in settings"))",
+        "Fixes applied: \(applied.isEmpty ? "none" : applied.joined(separator: "; "))",
+        "Graphics in use at last launch: \(used.rawValue)\(used == .unknown || used == expected ? "" : " (expected \(expected.rawValue))")",
+    ].joined(separator: "\n")
+}
+
 func newestSetupLog(_ paths: AppPaths) -> URL? {
     let dir = paths.logs / "setup"
     return ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
@@ -73,9 +87,9 @@ public func problemReportURL(game: GameProfile?, steam: String, prefixID: String
         fields = [
             ("template", "compatibility.yml"), ("title", "[Problem] \(game.name)"),
             // "What happened" stays empty: GitHub resets a prefilled field while people type in it.
-            ("game", "\(game.name), \(game.primaryAppID)"), ("environment", mac),
-            ("versions", "\(versions); game settings: \(settings)"),
-            ("logs", logTail(latestLogPath(game.id, paths))),
+            ("game", "\(game.name), \(game.primaryAppID)"), ("environment", mac), ("versions", versions),
+            ("logs", gameFacts(game, settings: settings, prefixID: prefixID, paths: paths)
+                + "\n\nEnd of the game's log:\n" + logTail(latestLogPath(game.id, paths), lines: 30)),
         ]
     } else {
         fields = [
@@ -86,7 +100,7 @@ public func problemReportURL(game: GameProfile?, steam: String, prefixID: String
     }
     var components = URLComponents(string: issuesNew)!
     components.queryItems = fields.filter { !$0.1.isEmpty }.map { URLQueryItem(name: $0.0, value: $0.1) }
-    return components.url!
+    return components.formURL
 }
 
 /// The Mac, as a report needs it: chip, model identifier and memory. Nothing that identifies the person
@@ -106,4 +120,13 @@ public func macDescription(macOS: String = macOSVersion()) -> String {
         "macOS \(macOS)",
     ]
     return parts.compactMap { $0 }.joined(separator: ", ")
+}
+
+extension URLComponents {
+    /// URLComponents leaves "+" as is in queries, but web forms read it as a space ("VC++" arrived as "VC  ").
+    var formURL: URL {
+        var copy = self
+        copy.percentEncodedQuery = copy.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return copy.url!
+    }
 }

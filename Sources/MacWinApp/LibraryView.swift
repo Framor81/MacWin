@@ -178,6 +178,10 @@ struct Hero: View {
                     if model.busy.contains(item.id) { ProgressView().controlSize(.small).tint(.white) }
                     VStack(alignment: .leading, spacing: 4) {
                         Pill(text: item.ratingLabel, color: item.rating.color, onDark: true)
+                        if let warning = model.graphicsWarning[item.id] {
+                            Label(warning, systemImage: "exclamationmark.triangle.fill")
+                                .font(.callout).foregroundStyle(.orange).lineLimit(3).frame(maxWidth: 420, alignment: .leading)
+                        }
                         if model.running[item.id] != nil {
                             Label("Running", systemImage: "circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
                                 .symbolEffect(.pulse)

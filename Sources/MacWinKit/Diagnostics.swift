@@ -115,3 +115,39 @@ public func formatDiagnosis(_ name: String, _ diagnosis: Diagnosis, log: URL?) -
     if let log { lines.append("Log: \(log.path)") }
     return lines.joined(separator: "\n")
 }
+
+/// Which graphics layer a running game is really using, read from the libraries mapped into its process.
+/// (Wine reports every Direct3D DLL as a "builtin" from system32, so its log can't tell layers apart.)
+public enum GraphicsInUse: String, Equatable {
+    case d3dmetal = "D3DMetal", dxmt = "DXMT", dxvk = "DXVK"
+    case wine = "Wine's own graphics (wined3d)"
+    case unknown = "not checked yet"
+
+    public init(renderer: String?) {
+        self = renderer.flatMap { GraphicsInUse(rawValue: ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"][$0] ?? "") } ?? .wine
+    }
+}
+
+/// Look at the files a game's processes have open. `lsof` lists the libraries each one has loaded.
+public func graphicsInUse(pids: [Int32], run: ([String]) -> String = { run($0).output }) -> GraphicsInUse {
+    var sawWined3d = false
+    for pid in pids {
+        let files = run(["/usr/sbin/lsof", "-Fn", "-p", String(pid)])
+        if files.contains("/renderer/d3dmetal/") { return .d3dmetal }
+        if files.contains("/renderer/dxmt/") { return .dxmt }
+        if files.contains("/renderer/dxvk/") { return .dxvk }
+        if files.contains("wined3d") { sawWined3d = true }
+    }
+    return sawWined3d ? .wine : .unknown
+}
+
+func graphicsCheckFile(_ profileID: String, _ paths: AppPaths) -> URL { paths.logs / profileID / "graphics.txt" }
+
+/// Remember what the last launch used, for reports. Kept beside the game's launch log.
+public func saveGraphicsInUse(_ value: GraphicsInUse, profileID: String, paths: AppPaths = AppPaths()) {
+    try? writeText(value.rawValue + "\n", to: graphicsCheckFile(profileID, paths))
+}
+
+public func lastGraphicsInUse(profileID: String, paths: AppPaths = AppPaths()) -> GraphicsInUse {
+    readText(graphicsCheckFile(profileID, paths)).flatMap { GraphicsInUse(rawValue: $0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? .unknown
+}

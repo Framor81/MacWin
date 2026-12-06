@@ -142,7 +142,7 @@ public struct ProfileDraft: Equatable {
         ]
         var components = URLComponents(string: "https://github.com/Framor81/MacWin/issues/new")!
         components.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
-        return components.url!
+        return components.formURL
     }
 }
 

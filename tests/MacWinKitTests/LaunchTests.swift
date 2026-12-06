@@ -93,6 +93,16 @@ import Testing
         #expect(result.blockers.first?.contains("d3dmetal graphics layer is missing") == true)
     }
 
+    @Test func tellsWhichGraphicsLayerARunningGameUses() {
+        func lsof(_ files: String) -> ([String]) -> String { { _ in files } }
+        let base = "n/Users/x/Applications/Sikarugir/MacWin.app/Contents/Frameworks/renderer"
+        #expect(graphicsInUse(pids: [1], run: lsof("\(base)/d3dmetal/external/libd3dshared.dylib\n")) == .d3dmetal)
+        #expect(graphicsInUse(pids: [1], run: lsof("\(base)/dxmt/wine/x86_64-unix/winemetal.so\n")) == .dxmt)
+        #expect(graphicsInUse(pids: [1], run: lsof("n/x/lib/wine/x86_64-windows/wined3d.dll\n")) == .wine)
+        #expect(graphicsInUse(pids: [1], run: lsof("n/usr/lib/libSystem.B.dylib\n")) == .unknown)
+        #expect(GraphicsInUse(renderer: "d3dmetal") == .d3dmetal && GraphicsInUse(renderer: nil) == .wine)
+    }
+
     @Test func repairUsesALocalTemplateWithoutDownloading() throws {
         let temp = TempDir()
         let app = try wrapper(temp)
