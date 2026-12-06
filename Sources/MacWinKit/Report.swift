@@ -67,7 +67,9 @@ public func wrapperDescription(_ wrapper: URL?) -> String {
     let wine = readText(wrapper / "Contents/SharedSupport/wine/version")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "?"
     let names = ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"]
     let layers = neededRenderers.map { (names[$0] ?? $0) + (rendererComplete(wrapper, $0) ? " ok" : " MISSING") }.joined(separator: ", ")
-    return "Sikarugir template \(template), \(wine); graphics: \(layers)"
+    let versions = wrapperVersions(wrapper)
+    return "Sikarugir template \(template), \(wine), D3DMetal \(versions.d3dmetal ?? "missing")"
+        + (versions.matchesTested ? " (tested set)" : " (NOT the tested set)") + "; graphics: \(layers)"
 }
 
 /// The issue to open. With a game: the compatibility form with its settings and log. Without: the bug form.

@@ -214,6 +214,9 @@ public func runSetup(name: String, prefixID: String, paths: AppPaths = AppPaths(
     report(.result("\(template.lastPathComponent), \(engine.lastPathComponent)"))
     report(.step(2, "Wrapper"))
     report(.result(try createWrapper(template: template, engine: engine, app: app, name: name)))
+    if try restoreKeptWindowsSteam(into: app, paths: paths) {
+        report(.note("Put back your Windows Steam install, with your sign-in and games."))
+    }
     let graphics = repairRenderers(app, files: files)  // the template has them all; this makes sure
     if !graphics.stillMissing.isEmpty {
         report(.note("Graphics layers missing: \(graphics.stillMissing.joined(separator: ", ")). Settings → Repair downloads them."))
@@ -225,6 +228,8 @@ public func runSetup(name: String, prefixID: String, paths: AppPaths = AppPaths(
     report(.result(try getSteamInstaller(installer)))
     report(.step(5, "Windows Steam"))
     report(.result(try installSteam(app: app, installer: installer, log: logs / "\(prefixID)-steam-install.log")))
+    let restored = try restoreKeptGames(into: sikarugirPrefixPath(app))
+    if restored > 0 { report(.note("Moved back \(restored) Steam game\(restored == 1 ? "" : "s") you kept when uninstalling.")) }
 
     try attachSikarugirWrapper(prefixID, wrapper: app, paths)
     let prefix = sikarugirPrefixPath(app)

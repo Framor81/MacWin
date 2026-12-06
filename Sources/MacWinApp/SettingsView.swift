@@ -6,6 +6,7 @@ struct SettingsView: View {
     let model: AppModel
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage(startSteamEarlyKey) private var startSteamEarly = false
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ScrollView {
@@ -62,6 +63,10 @@ struct SettingsView: View {
                 }
 
                 Card(title: "Your files", icon: "folder") {
+                    Row(title: "Everything MacWin uses", detail: "Windows Steam, your games, the Wine engine, graphics layers, Sikarugir's files and logs, with their sizes.") {
+                        Button("Show Files…") { openWindow(id: "files") }
+                    }
+                    Divider()
                     Row(title: "Your game profiles", detail: "Settings you saved in Game Settings, one file per game.") {
                         Button("Open Folder") { model.openProfilesFolder() }
                     }
@@ -72,6 +77,16 @@ struct SettingsView: View {
                     Divider()
                     Row(title: "Windows Steam wrapper", detail: "Use a Sikarugir wrapper you made yourself instead.") {
                         Button("Use Existing Wrapper…") { model.useExistingWrapper() }
+                    }
+                }
+
+                Card(title: "Start over", icon: "arrow.counterclockwise") {
+                    Row(title: "Fresh Setup", detail: "Rebuilds Windows Steam's wrapper, Wine engine and graphics layers with the tested versions. Keeps your Steam install, sign-in and games unless you choose otherwise.") {
+                        Button("Fresh Setup…") { model.freshSetup() }.disabled(model.settingUp)
+                    }
+                    Divider()
+                    Row(title: "Uninstall MacWin", detail: "Removes everything MacWin added, and MacWin itself. Asks whether to keep your Steam games.") {
+                        Button("Uninstall…") { model.uninstall() }
                     }
                 }
             }

@@ -184,11 +184,11 @@ struct LibraryItem: Identifiable, Equatable {
 
     // MARK: actions
 
-    func setUp() {
+    func setUp(name wrapperName: String? = nil, keepLines: Bool = false) {
         settingUp = true
         setupStep = 0
-        setupLines = []
-        let name = setupName, prefixID = self.prefixID, paths = self.paths
+        if !keepLines { setupLines = [] }
+        let name = wrapperName ?? setupName, prefixID = self.prefixID, paths = self.paths
         work {
             let finished = try runSetup(name: name, prefixID: prefixID, paths: paths) { event in
                 DispatchQueue.main.async {
@@ -490,6 +490,7 @@ struct LibraryItem: Identifiable, Equatable {
             func list(_ ids: [String]) -> String { ids.map { names[$0] ?? $0 }.joined(separator: ", ") }
             var fixed: [String] = []
             var message: String
+            var mismatch: String?
             do {
                 if rosettaInstalled() == false {
                     say("Installing Rosetta. macOS asks for your password…")
@@ -518,8 +519,11 @@ struct LibraryItem: Identifiable, Equatable {
                     _ = try stopPrefix(prefixID, paths: paths, wait: 2)
                     fixed.append("restarted Steam, which had stopped responding")
                 }
+                mismatch = wrapperVersions(w.app).difference
                 if !missing.isEmpty {
                     message = "Couldn't restore \(list(missing)), even after downloading it. Please use Report a Problem below so we can look."
+                } else if let mismatch {
+                    message = "Your Windows Steam isn't on the tested versions: \(mismatch). Fresh Setup rebuilds it and keeps your games."
                 } else if fixed.isEmpty {
                     message = "Everything's in place: Rosetta, Sikarugir, Windows Steam and its graphics layers."
                 } else {
@@ -534,6 +538,110 @@ struct LibraryItem: Identifiable, Equatable {
                 self.repairMessage = message
                 self.checkRosetta()
                 self.refresh()
+                // An untested Wine engine or template can stop graphics working even with every file in place.
+                if let mismatch {
+                    let alert = NSAlert()
+                    alert.messageText = "Rebuild with the tested versions?"
+                    alert.informativeText = "Your Windows Steam uses \(mismatch). Games are tested with the other versions. "
+                        + "Repair can rebuild the wrapper, Wine engine and graphics layers (about 250 MB to download). "
+                        + "Your Windows Steam install, sign-in and games are kept."
+                    alert.addButton(withTitle: "Rebuild")
+                    alert.addButton(withTitle: "Not Now")
+                    if alert.runModal() == .alertFirstButtonReturn { self.freshSetup(confirm: false, keepSteam: true) }
+                }
+            }
+        }
+    }
+
+    /// Fresh Setup: rebuild the wrapper, Wine engine and graphics layers from Sikarugir's tested files.
+    /// The Windows Steam install (sign-in and games) is kept unless the person chooses to reinstall it.
+    func freshSetup(confirm: Bool = true, keepSteam fixedChoice: Bool? = nil) {
+        var keepSteam = fixedChoice ?? true
+        if confirm {
+            let alert = NSAlert()
+            alert.messageText = "Start a fresh setup?"
+            alert.informativeText = """
+            MacWin rebuilds Windows Steam's wrapper, Wine engine and graphics layers with the tested versions, \
+            downloading Sikarugir's files again (about 250 MB). The old ones go to the Trash.
+
+            Your Windows Steam install, sign-in and games are kept, unless you choose to reinstall Steam too.
+            """
+            alert.addButton(withTitle: "Fresh Setup")
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Also Reinstall Steam")
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: keepSteam = true
+            case .alertThirdButtonReturn: keepSteam = false
+            default: return
+            }
+        }
+        let prefixID = self.prefixID, paths = self.paths
+        page = .setup
+        settingUp = true
+        setupLines = ["Fresh setup" + (keepSteam ? ", keeping your Windows Steam and games" : ", reinstalling Steam")]
+        func say(_ line: String) { DispatchQueue.main.async { self.setupLines.append(tildePaths(line)) } }
+        DispatchQueue.global().async {
+            do {
+                let name = try prepareFreshSetup(prefixID: prefixID, paths: paths, keepSteam: keepSteam, say: say)
+                var lastProgress = Date.distantPast
+                try downloadSikarugirFiles { line in
+                    // The download reports often; show a line about every two seconds.
+                    if line.hasPrefix("Downloading"), Date().timeIntervalSince(lastProgress) < 2 { return }
+                    lastProgress = Date()
+                    say(line)
+                }
+                DispatchQueue.main.async { self.refresh(); self.setUp(name: name, keepLines: true) }
+            } catch {
+                DispatchQueue.main.async {
+                    self.settingUp = false
+                    self.setupLines.append("Fresh setup stopped: \(error) Your Windows Steam install is kept; click Set Up to continue.")
+                    self.refresh()
+                }
+            }
+        }
+    }
+
+    /// Uninstall: remove everything MacWin added, including the app. Steam games are kept unless the person
+    /// chooses to delete them too. Everything goes to the Trash.
+    func uninstall() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Uninstall MacWin?"
+        alert.informativeText = """
+        This removes Windows Steam's wrapper (Wine, its graphics layers and Steam), Sikarugir's files, your Game \
+        Settings, logs, preferences and MacWin itself. Everything goes to the Trash.
+
+        Keep your Steam games and they move to "MacWin Steam Games" in your home folder; setting MacWin up again \
+        picks them back up, so you don't download them twice.
+        """
+        alert.addButton(withTitle: "Uninstall, Keep My Games")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Uninstall and Delete Games")
+        let keepGames: Bool
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: keepGames = true
+        case .alertThirdButtonReturn: keepGames = false
+        default: return
+        }
+        let prefixID = self.prefixID, paths = self.paths, app = Bundle.main.bundleURL
+        steamNotice = "Uninstalling…"
+        DispatchQueue.global().async {
+            do {
+                let kept = try uninstallMacWin(prefixID: prefixID, paths: paths, keepGames: keepGames) { line in
+                    DispatchQueue.main.async { self.steamNotice = line }
+                }
+                if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+                try? moveToTrash(app)
+                DispatchQueue.main.async {
+                    let done = NSAlert()
+                    done.messageText = "MacWin is uninstalled"
+                    done.informativeText = (kept.map { "Your Steam games are in \(tildePaths($0.path)). " } ?? "")
+                        + "Everything else is in the Trash until you empty it."
+                    done.runModal()
+                    NSApp.terminate(nil)
+                }
+            } catch {
+                DispatchQueue.main.async { self.steamNotice = nil; self.error = "Uninstall stopped: \(error)" }
             }
         }
     }

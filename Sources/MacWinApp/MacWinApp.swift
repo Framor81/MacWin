@@ -61,6 +61,13 @@ struct MacWinApp: App {
                 Button("MacWin on GitHub") { model.open(repoURL) }
             }
         }
+
+        // MacWin's files: a window of its own, so it can be moved and resized.
+        Window("MacWin's Files", id: "files") {
+            FilesSheet(model: model).background(SurfaceStyle())
+        }
+        .defaultSize(width: 680, height: 600)
+        .windowResizability(.contentMinSize)
     }
 }
 
