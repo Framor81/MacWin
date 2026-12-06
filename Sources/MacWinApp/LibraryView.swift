@@ -16,6 +16,25 @@ func localImage(_ url: URL?) -> NSImage? {
 struct LibraryView: View {
     let model: AppModel
     let goToSetup: () -> Void
+    @State private var query = ""
+    @State private var showOthers = false  // supported games you haven't installed, collapsed by default
+
+    private func matches(_ item: LibraryItem) -> Bool {
+        query.isEmpty || item.profile.name.localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespaces))
+    }
+    private var installed: [LibraryItem] { model.library.filter { $0.installed && matches($0) } }
+    private var others: [LibraryItem] { model.library.filter { !$0.installed && matches($0) } }
+
+    private func grid(_ items: [LibraryItem]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
+            ForEach(items) { item in
+                CoverCard(item: item, selected: item.id == model.selected?.id, running: model.running[item.id] != nil)
+                    .onTapGesture { model.selection = item.id }
+                    .onTapGesture(count: 2) { if item.installed && model.running[item.id] == nil && model.launching[item.id] == nil { model.play(item.profile) } }
+                    .contextMenu { GameMenu(model: model, item: item) }
+            }
+        }
+    }
 
     var body: some View {
         if !model.steamReady {
@@ -44,10 +63,21 @@ struct LibraryView: View {
                             .padding(12)
                             .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
                         }
-                        HStack(alignment: .firstTextBaseline) {
+                        HStack(alignment: .center) {
                             Text("Your games").font(.title3.weight(.semibold))
                             Text("\(model.library.filter(\.installed).count) installed").foregroundStyle(.secondary)
                             Spacer()
+                            HStack(spacing: 6) {
+                                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                                TextField("Search games", text: $query).textFieldStyle(.plain)
+                                if !query.isEmpty {
+                                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                                        .buttonStyle(.plain).help("Clear the search").accessibilityLabel("Clear search")
+                                }
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .frame(width: 220)
+                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
                             Button { model.addingGame = true } label: { Label("Add a Game", systemImage: "plus") }
                                 .help("Install another game you own from Steam")
                         }
@@ -61,13 +91,22 @@ struct LibraryView: View {
                             }
                             .padding(.vertical, 12)
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
-                            ForEach(model.library) { item in
-                                CoverCard(item: item, selected: item.id == model.selected?.id, running: model.running[item.id] != nil)
-                                    .onTapGesture { model.selection = item.id }
-                                    .onTapGesture(count: 2) { if item.installed && model.running[item.id] == nil && model.launching[item.id] == nil { model.play(item.profile) } }
-                                    .contextMenu { GameMenu(model: model, item: item) }
+                        grid(installed)
+                        if !query.isEmpty && installed.isEmpty && others.isEmpty {
+                            Text("No games match \u{201C}\(query)\u{201D}.").foregroundStyle(.secondary).padding(.vertical, 8)
+                        }
+                        if !others.isEmpty {
+                            DisclosureGroup(isExpanded: Binding(get: { showOthers || !query.isEmpty }, set: { showOthers = $0 })) {
+                                grid(others).padding(.top, 12)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Text("Other supported games").font(.headline)
+                                    Text("\(others.count) not installed").foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                                .onTapGesture { withAnimation(.snappy) { showOthers.toggle() } }
                             }
+                            .padding(.top, 8)
                         }
                     }
                     .padding(.horizontal, 28)

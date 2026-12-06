@@ -50,6 +50,21 @@ struct SetupView: View {
 
                 if model.settingUp || !model.setupLines.isEmpty { SetupProgress(model: model) }
 
+                if model.steamReady {
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: "wrench.and.screwdriver").font(.title3).foregroundStyle(.secondary).frame(width: 30)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Repair").fontWeight(.semibold)
+                            Text(model.repairMessage ?? "A game says a graphics layer is missing? Repair restores D3DMetal, DXMT and DXVK in your wrapper.")
+                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Button("Repair") { model.repairWrapper() }.disabled(model.repairMessage == "Checking your wrapper…")
+                    }
+                    .padding(14)
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+                }
+
                 HStack {
                     Text("Already made a wrapper with Windows Steam?").foregroundStyle(.secondary)
                     Button("Use Existing Wrapper…") { model.useExistingWrapper() }.buttonStyle(.link)

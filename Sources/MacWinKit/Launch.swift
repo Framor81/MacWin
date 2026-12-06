@@ -244,6 +244,15 @@ public func repairRenderer(_ wrapper: URL, _ renderer: String, files: URL = sika
     return (target / "wine").exists
 }
 
+/// Check every graphics layer MacWin uses and restore the missing ones from a Sikarugir template.
+public func repairRenderers(_ wrapper: URL, files: URL = sikarugirFiles) -> (repaired: [String], stillMissing: [String]) {
+    var repaired: [String] = [], stillMissing: [String] = []
+    for renderer in neededRenderers where !rendererPath(wrapper, renderer).exists {
+        if repairRenderer(wrapper, renderer, files: files) { repaired.append(renderer) } else { stillMissing.append(renderer) }
+    }
+    return (repaired, stillMissing)
+}
+
 public func launchProfile(_ profile: GameProfile, prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(),
                           runners: [Runner]? = nil, extraEnv: Env = Env(), say: (String) -> Void = { print($0) }) throws -> LaunchResult {
     if let renderer = profile.renderer, let wrapper = try? wrapperPath(prefixID, paths) { repairRenderer(wrapper, renderer) }

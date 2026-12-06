@@ -328,6 +328,29 @@ struct LibraryItem: Identifiable, Equatable {
 
     var installingSikarugir: String?  // progress while MacWin downloads Sikarugir's template and engine
     var installingRosetta = false
+    var repairMessage: String?  // what Setup's Repair did
+
+    /// Restore any graphics layer (D3DMetal, DXMT, DXVK) missing from the wrapper.
+    func repairWrapper() {
+        repairMessage = "Checking your wrapper…"
+        let prefixID = self.prefixID, paths = self.paths
+        var message = ""
+        work {
+            let app = try wrapper(prefixID: prefixID, paths: paths).app
+            let (repaired, missing) = repairRenderers(app)
+            let names = ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"]
+            func list(_ ids: [String]) -> String { ids.map { names[$0] ?? $0 }.joined(separator: ", ") }
+            if !missing.isEmpty {
+                message = "Couldn't restore \(list(missing)): no Sikarugir template on this Mac has it. Click Download above, then Repair again."
+            } else if !repaired.isEmpty {
+                message = "Restored \(list(repaired)). Your games can use \(repaired.count == 1 ? "it" : "them") now."
+            } else {
+                message = "Everything's in place: D3DMetal, DXMT and DXVK are installed."
+            }
+        } done: { ok in
+            if ok { self.repairMessage = message } else { self.repairMessage = nil }
+        }
+    }
 
     func checkRosetta() {
         DispatchQueue.global().async {

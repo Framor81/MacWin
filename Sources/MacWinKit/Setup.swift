@@ -40,7 +40,7 @@ func children(_ dir: URL, where match: (String) -> Bool) -> [URL] {
 }
 
 /// The graphics layers MacWin's profiles use. Templates older than Sikarugir's 1.0.3 have no D3DMetal.
-let neededRenderers = ["d3dmetal", "dxmt", "dxvk"]
+public let neededRenderers = ["d3dmetal", "dxmt", "dxvk"]
 
 func hasRenderers(_ template: URL) -> Bool {
     neededRenderers.allSatisfy { (template / "Contents/Frameworks/renderer" / $0 / "wine").exists }
