@@ -67,4 +67,35 @@ import Testing
                                     wrappers: temp.url / "Apps", remove: delete, say: { _ in }) == nil)
         #expect(!kept.exists && !(temp.url / "Apps/MacWin.app").exists)
     }
+
+    /// A Wine engine folder with every file the check looks at.
+    func engine(at wine: String) {
+        for file in ["bin/wine", "bin/wineserver", "lib/wine/x86_64-unix/ntdll.so", "lib/wine/x86_64-unix/win32u.so",
+                     "lib/wine/x86_64-windows/ntdll.dll", "lib/wine/x86_64-windows/kernel32.dll"] { temp.write("\(wine)/\(file)", "x") }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: (temp.url / wine / "bin/wine").path)
+    }
+
+    @Test func engineCheckFindsMissingFilesAndAnEngineThatWontStart() throws {
+        let app = try wrapper()
+        let wine = "Apps/MacWin.app/Contents/SharedSupport/wine"
+        engine(at: wine)
+        #expect(engineProblem(app, run: { _ in RunResult(status: 0, output: "wine-10.0 (Sikarugir)\n") }) == nil)
+        #expect(engineProblem(app, run: { _ in RunResult(status: 1, output: "Bad CPU type in executable") })?.contains("Bad CPU type") == true)
+        temp.write("\(wine)/lib/wine/x86_64-unix/ntdll.so", "")  // an empty placeholder
+        #expect(engineProblem(app, run: { _ in RunResult(status: 0, output: "wine-10.0") }) == "Missing or empty: ntdll.so")
+    }
+
+    @Test func replacingTheEngineKeepsSteamAndGames() throws {
+        let app = try wrapper(engine: "wine sikarugir 10.0 (revision 8)")
+        engine(at: "temp-engine/wswine.bundle")
+        temp.write("temp-engine/wswine.bundle/version", testedEngineVersion + "\n")
+        let archive = temp.url / "engine.tar.xz"
+        #expect(run(["/usr/bin/tar", "-cJf", archive.path, "-C", (temp.url / "temp-engine").path, "wswine.bundle"]).status == 0)
+        try replaceEngine(app, archive: archive, remove: delete, say: { _ in })
+        #expect(wrapperVersions(app).engine == testedEngineVersion)
+        #expect(engineProblem(app, run: { _ in RunResult(status: 0, output: "wine-10.0") }) == nil)
+        #expect(findWindowsSteam(sikarugirPrefixPath(app)) != nil)
+        #expect((sikarugirPrefixPath(app) / "drive_c/Program Files (x86)/Steam/steamapps/common/MECCHA CHAMELEON/game.exe").exists)
+        #expect(!(app / "Contents/SharedSupport/wine.macwin-new").exists)
+    }
 }

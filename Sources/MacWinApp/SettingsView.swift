@@ -45,7 +45,7 @@ struct SettingsView: View {
 
                 Card(title: "Repair and troubleshooting", icon: "wrench.and.screwdriver") {
                     Row(title: "Repair",
-                        detail: (model.repairing ? nil : model.repairMessage) ?? "Something not working? Checks Rosetta, Sikarugir's files, Windows Steam and its graphics layers, and fixes what's wrong, downloading what's needed.") {
+                        detail: (model.repairing ? nil : model.repairMessage) ?? "Something not working? Checks Rosetta, Sikarugir's files, Windows Steam, its Wine engine and graphics layers, and fixes what's wrong, downloading what's needed.") {
                         Button(model.repairing ? "Repairing…" : "Repair") { model.repairWrapper() }.disabled(model.repairing || model.settingUp)
                     }
                     if !model.repairSteps.isEmpty { RepairChecklist(steps: model.repairSteps) }

@@ -40,34 +40,44 @@ public func downloadSikarugirFiles(into root: URL = sikarugirFiles, say: @escapi
     let needed = missingSikarugirFiles(root)
     if needed.isEmpty { return say("Sikarugir's template and Wine engine are already here.") }
     let total = needed.reduce(Int64(0)) { $0 + $1.size }
-    let work = FileManager.default.temporaryDirectory / "macwin-sikarugir-\(UUID().uuidString)"
-    try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: work) }
-
     var before: Int64 = 0
     for file in needed {
-        let archive = work / file.url.lastPathComponent
-        try download(file.url, to: archive) { written in
-            say("Downloading Sikarugir… \(megabytes(before + written)) of \(megabytes(total))")
-        }
+        try fetchSikarugirFile(file, into: root) { written in say("Downloading Sikarugir… \(megabytes(before + written)) of \(megabytes(total))") }
         before += file.size
-        guard try fileSHA256(archive) == file.sha256 else {
-            throw MacWinError("\(file.url.lastPathComponent) doesn't match the checksum GitHub lists for it, so MacWin didn't use it. Try again.")
-        }
-        if file == testedEngine {
-            let engines = root / "Engines"
-            try FileManager.default.createDirectory(at: engines, withIntermediateDirectories: true)
-            try FileManager.default.moveItem(at: archive, to: engines / archive.lastPathComponent)
-        } else {
-            say("Unpacking the template…")
-            let templates = root / "Template"
-            try FileManager.default.createDirectory(at: templates, withIntermediateDirectories: true)
-            let tar = run(["/usr/bin/tar", "-xJf", archive.path, "-C", templates.path])
-            guard tar.status == 0 else { throw MacWinError("Couldn't unpack \(archive.lastPathComponent): \(tar.output)") }
-        }
+        if file == testedTemplate { say("Unpacking the template…") }
     }
     _ = try findSikarugirFiles(root)  // fails with a clear message if the files aren't usable
     say("Sikarugir is ready.")
+}
+
+/// The tested Wine engine's archive, downloading it if it isn't in Sikarugir's Engines folder yet.
+public func testedEngineArchive(_ root: URL = sikarugirFiles, say: @escaping (String) -> Void = { print($0) }) throws -> URL {
+    let archive = root / "Engines" / testedEngine.url.lastPathComponent
+    if archive.exists { return archive }
+    try fetchSikarugirFile(testedEngine, into: root) { say("Downloading the tested Wine engine… \(megabytes($0)) of \(megabytes(testedEngine.size))") }
+    return archive
+}
+
+/// Download one Sikarugir file, check it against its checksum, and put it in place.
+func fetchSikarugirFile(_ file: SikarugirDownload, into root: URL, progress: @escaping (Int64) -> Void) throws {
+    let work = FileManager.default.temporaryDirectory / "macwin-sikarugir-\(UUID().uuidString)"
+    try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: work) }
+    let archive = work / file.url.lastPathComponent
+    try download(file.url, to: archive, progress: progress)
+    guard try fileSHA256(archive) == file.sha256 else {
+        throw MacWinError("\(file.url.lastPathComponent) doesn't match the checksum GitHub lists for it, so MacWin didn't use it. Try again.")
+    }
+    if file == testedEngine {
+        let engines = root / "Engines"
+        try FileManager.default.createDirectory(at: engines, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: archive, to: engines / archive.lastPathComponent)
+    } else {
+        let templates = root / "Template"
+        try FileManager.default.createDirectory(at: templates, withIntermediateDirectories: true)
+        let tar = run(["/usr/bin/tar", "-xJf", archive.path, "-C", templates.path])
+        guard tar.status == 0 else { throw MacWinError("Couldn't unpack \(archive.lastPathComponent): \(tar.output)") }
+    }
 }
 
 func megabytes(_ bytes: Int64) -> String { "\(bytes / 1_000_000) MB" }

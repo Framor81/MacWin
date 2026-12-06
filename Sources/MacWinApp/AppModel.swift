@@ -519,7 +519,9 @@ struct LibraryItem: Identifiable, Equatable {
                     try downloadSikarugirFiles(say: say)
                     fixed.append("downloaded Sikarugir's files")
                     set(1, .fixed, "Downloaded the tested template and engine")
-                } else { set(1, .ok, "Template \(testedTemplateVersion) and engine \(shortEngine(testedEngineVersion)) are there") }
+                } else if let found = try? findSikarugirFiles() {
+                    set(1, .ok, "\(found.template.deletingPathExtension().lastPathComponent) and \(found.engine.lastPathComponent.replacingOccurrences(of: ".tar.xz", with: "")) are there")
+                } else { set(1, .ok, "Template and engine are there") }
 
                 begin(2, "Checking the Windows Steam wrapper…")
                 guard ready else {
@@ -536,34 +538,53 @@ struct LibraryItem: Identifiable, Equatable {
                 let w = try wrapper(prefixID: prefixID, paths: paths)
                 set(2, .ok, "\(w.app.lastPathComponent), with Steam installed")
 
-                begin(3, "Checking D3DMetal, DXMT and DXVK…")
+                begin(3, "Checking the Wine engine's files and starting it…")
+                if let problem = engineProblem(w.app) {
+                    guard !gameRunning else {
+                        throw MacWinError("The Wine engine is broken (\(problem)). Close your game, then click Repair again to replace it.")
+                    }
+                    say("Broken: \(problem). Replacing it with the tested engine…")
+                    _ = try stopPrefix(prefixID, paths: paths, wait: 2)
+                    let archive = try testedEngineArchive(say: say)
+                    try replaceEngine(w.app, archive: archive, say: say)
+                    if let still = engineProblem(w.app) { throw MacWinError("The new Wine engine doesn't start either: \(still)") }
+                    fixed.append("replaced the broken Wine engine")
+                    set(3, .fixed, "Was broken (\(problem)). Replaced with the tested engine; Steam and your games stayed.")
+                } else {
+                    let version = wrapperVersions(w.app).engine.map(shortEngine) ?? "unknown version"
+                    let tested = version == shortEngine(testedEngineVersion)
+                    set(3, tested ? .ok : .problem, "Starts (\(engineRuns(w.app) ?? "wine")). Version \(version)"
+                        + (tested ? ", the tested one" : ", not the tested \(shortEngine(testedEngineVersion))"))
+                }
+
+                begin(4, "Checking D3DMetal, DXMT and DXVK…")
                 let (repaired, missing) = try repairRenderersDownloadingIfNeeded(w.app, say: say)
                 let layers = neededRenderers.map { (names[$0] ?? $0) + (rendererComplete(w.app, $0) ? " ok" : " missing") }.joined(separator: ", ")
-                if !missing.isEmpty { set(3, .problem, layers) }
-                else if !repaired.isEmpty { fixed.append("restored \(list(repaired))"); set(3, .fixed, "Restored \(list(repaired)). " + layers) }
-                else { set(3, .ok, layers) }
+                if !missing.isEmpty { set(4, .problem, layers) }
+                else if !repaired.isEmpty { fixed.append("restored \(list(repaired))"); set(4, .fixed, "Restored \(list(repaired)). " + layers) }
+                else { set(4, .ok, layers) }
 
-                begin(4, "Comparing the template, Wine engine and D3DMetal with the tested versions…")
+                begin(5, "Comparing the template, Wine engine and D3DMetal with the tested versions…")
                 let versions = wrapperVersions(w.app)
                 mismatch = versions.difference
-                if let mismatch { set(4, .problem, mismatch) }
-                else { set(4, .ok, "Template \(testedTemplateVersion), Wine \(shortEngine(testedEngineVersion)), D3DMetal \(testedD3DMetalVersion): the tested set") }
+                if let mismatch { set(5, .problem, mismatch) }
+                else { set(5, .ok, "Template \(testedTemplateVersion), Wine \(shortEngine(testedEngineVersion)), D3DMetal \(testedD3DMetalVersion): the tested set") }
 
-                begin(5, "Checking that Steam is responding…")
+                begin(6, "Checking that Steam is responding…")
                 if !gameRunning && steamRunning(w.prefix) && !steamUIRunning() {
                     say("Steam stopped responding. Restarting it…")
                     _ = try stopPrefix(prefixID, paths: paths, wait: 2)
                     fixed.append("restarted Steam, which had stopped responding")
-                    set(5, .fixed, "Restarted Steam, which had stopped responding")
-                } else if steamRunning(w.prefix) { set(5, .ok, "Running and responding") }
-                else { set(5, .ok, "Not running. It opens when you play.") }
+                    set(6, .fixed, "Restarted Steam, which had stopped responding")
+                } else if steamRunning(w.prefix) { set(6, .ok, "Running and responding") }
+                else { set(6, .ok, "Not running. It opens when you play.") }
 
                 if !missing.isEmpty {
                     message = "Couldn't restore \(list(missing)), even after downloading it. Please use Report a Problem below so we can look."
                 } else if let mismatch {
                     message = "Your Windows Steam isn't on the tested versions (\(mismatch)). Fresh Setup rebuilds it and keeps your games."
                 } else if fixed.isEmpty {
-                    message = "All 6 checks passed. Nothing needed fixing."
+                    message = "All 7 checks passed. Nothing needed fixing."
                 } else {
                     let summary = fixed.joined(separator: ", ")
                     message = "Fixed: " + summary.prefix(1).uppercased() + summary.dropFirst() + "."
@@ -811,6 +832,6 @@ struct RepairStep: Identifiable, Equatable {
     var state: State = .waiting
     var detail = ""
 
-    static let all = ["Rosetta", "Sikarugir's files", "Windows Steam", "Graphics layers", "Tested versions", "Steam responding"]
+    static let all = ["Rosetta", "Sikarugir's files", "Windows Steam", "Wine engine", "Graphics layers", "Tested versions", "Steam responding"]
         .enumerated().map { RepairStep(id: $0.offset, title: $0.element) }
 }

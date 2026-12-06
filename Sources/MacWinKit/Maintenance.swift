@@ -40,6 +40,49 @@ public func wrapperVersions(_ wrapper: URL) -> WrapperVersions {
                              "CFBundleShortVersionString"))
 }
 
+/// The Wine engine inside a wrapper: its programs and core libraries are there and not empty, and it runs.
+/// Returns what's wrong, or nil when it works. (The version is compared separately, in WrapperVersions.)
+public func engineProblem(_ wrapper: URL, run runWine: ([String]) -> RunResult = { run($0, timeout: 30) }) -> String? {
+    let wine = wrapper / "Contents/SharedSupport/wine"
+    let needed = ["bin/wine", "bin/wineserver", "lib/wine/x86_64-unix/ntdll.so", "lib/wine/x86_64-unix/win32u.so",
+                  "lib/wine/x86_64-windows/ntdll.dll", "lib/wine/x86_64-windows/kernel32.dll"]
+    let broken = needed.filter { fileSize(wine / $0) <= 0 }
+    if !broken.isEmpty { return "Missing or empty: " + broken.map { ($0 as NSString).lastPathComponent }.joined(separator: ", ") }
+    guard FileManager.default.isExecutableFile(atPath: (wine / "bin/wine").path) else { return "The wine program can't run (not executable)" }
+    let result = runWine(["/usr/bin/arch", "-x86_64", (wine / "bin/wine").path, "--version"])
+    let answer = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard result.status == 0, answer.hasPrefix("wine-") else {
+        return "Wine didn't start: " + (answer.isEmpty ? "exit code \(result.status)" : String(answer.prefix(120)))
+    }
+    return nil
+}
+
+/// What `wine --version` says, for showing people ("wine-10.0 (Sikarugir)").
+public func engineRuns(_ wrapper: URL) -> String? {
+    let out = run(["/usr/bin/arch", "-x86_64", (wrapper / "Contents/SharedSupport/wine/bin/wine").path, "--version"], timeout: 30)
+    return out.status == 0 ? out.output.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+}
+
+/// Swap the wrapper's Wine engine for the one in `archive` (a Sikarugir engine .tar.xz), in place: Windows Steam,
+/// the games and the graphics layers stay. Wine must be stopped first. The old engine goes to the Trash.
+public func replaceEngine(_ wrapper: URL, archive: URL, remove: (URL) throws -> Void = moveToTrash,
+                          say: (String) -> Void = { print($0) }) throws {
+    let fm = FileManager.default
+    let support = wrapper / "Contents/SharedSupport"
+    let work = support / "wine.macwin-new"
+    try? fm.removeItem(at: work)
+    try fm.createDirectory(at: work, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: work) }
+    say("Unpacking the tested Wine engine…")
+    let untar = run(["/usr/bin/tar", "-xJf", archive.path, "-C", work.path])
+    guard untar.status == 0, (work / "wswine.bundle/bin/wine").exists else {
+        throw MacWinError("Couldn't unpack \(archive.lastPathComponent): \(untar.output)")
+    }
+    say("Putting the new Wine engine in place…")
+    try remove(support / "wine")
+    try fm.moveItem(at: work / "wswine.bundle", to: support / "wine")
+}
+
 /// Where Fresh Setup keeps the Windows Steam install (sign-in and games) while it rebuilds everything else.
 /// Setup moves it back in; if a Fresh Setup stops partway, the next Setup still finds it here.
 public func keptWindowsSteam(_ paths: AppPaths) -> URL { paths.appSupport / "kept-windows-steam" }
