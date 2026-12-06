@@ -62,15 +62,15 @@ macwin list
 
 [Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/README.md)
 
-## What's new in 0.2.5
+## What's new in 0.2.6
 
-- Setup downloads the right Wine engine itself: no Sikarugir Creator or Homebrew
-- New **Settings** tab: Check for Updates, Repair, Restart Wine, release notes
-- MacWin updates itself from now on, keeping your settings and games
-- Navy dark mode, Library search, and Report a Problem
-- Per-game Steam overlay switch, and Steam starts early if you want
+- **Settings → Repair** now downloads a missing D3DMetal itself, no extra steps
+- Setup offers Download whenever Sikarugir's files are missing or too old
+- New `macwin repair` command
 
-[Full 0.2.5 notes](docs/releases/v0.2.5.md) · [All release notes](docs/releases/README.md)
+Also in 0.2.5: Settings tab, updates from inside MacWin, navy dark mode, Library search and Report a Problem.
+
+[Full 0.2.6 notes](docs/releases/v0.2.6.md) · [All release notes](docs/releases/README.md)
 
 ## Legal
 

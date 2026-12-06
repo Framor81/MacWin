@@ -4,6 +4,7 @@ Newest first. Each version's page has the details; downloads are on [GitHub Rele
 
 | Version | Highlights |
 | --- | --- |
+| [0.2.6](v0.2.6.md) | Repair downloads a missing D3DMetal itself |
 | [0.2.5](v0.2.5.md) | Setup downloads the right Wine engine itself, a Settings tab, Check for Updates, navy dark mode, Report a Problem |
 | [0.2.4](v0.2.4.md) | Lethal Company |
 | [0.2.3](v0.2.3.md) | Game Settings: add a game without writing a file, share it in one click |
