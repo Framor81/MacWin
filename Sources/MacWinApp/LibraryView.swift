@@ -299,7 +299,8 @@ struct FixesSheet: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(fix.title).fontWeight(.medium)
-                        if fix.experimental { Pill(text: "Experimental", color: .orange) }
+                        if fix.retired { Pill(text: "Breaks the game: undo it", color: .red) }
+                        else if fix.experimental { Pill(text: "Experimental", color: .orange) }
                         Text(fix.reason.isEmpty ? fix.description : fix.reason).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -320,7 +321,8 @@ struct FixesSheet: View {
         .onAppear(perform: reload)
     }
 
-    func reload() { fixes = (try? planFixes(profile, prefixID: prefixID)) ?? [] }
+    // A retired fix shows only while it's applied, so it can be undone.
+    func reload() { fixes = ((try? planFixes(profile, prefixID: prefixID)) ?? []).filter { !$0.retired || $0.applied } }
 
     func act(_ body: () throws -> String) {
         do { message = try body() } catch { message = "\(error)" }

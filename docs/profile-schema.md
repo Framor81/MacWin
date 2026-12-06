@@ -78,7 +78,7 @@ A list of short notes players need, shown alongside the game. Detailed test note
 
 ## `fixes`
 
-Changes MacWin can make to a game's files, and undo. Each fix has `id`, `title`, `description`, `type`, and optionally `"experimental": true`. Experimental fixes only apply when named with `--fix-id`.
+Changes MacWin can make to a game's files, and undo. Each fix has `id`, `title`, `description`, `type`, and optionally `"experimental": true`. Experimental fixes only apply when named with `--fix-id`. A fix found to do harm gets `"retired": true`: it is never applied again, the app only offers Undo, and MacWin undoes it before Play and in Repair.
 
 ### `ini-set`
 

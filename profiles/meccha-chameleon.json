@@ -47,10 +47,11 @@
     },
     {
       "id": "meccha-app-local-dxmt-renderer",
-      "title": "Copy DXMT renderer next to MECCHA (historical experiment)",
-      "description": "Kept so earlier installs can undo it. These DLLs override the D3DMetal renderer this profile now uses, so do not apply it.",
+      "title": "Copy DXMT renderer next to MECCHA (retired)",
+      "description": "Kept so earlier installs can undo it: these DLLs override D3DMetal, and DXMT has no DirectX 12, so MECCHA says DirectX 12 is not supported. MacWin undoes it before Play and in Repair.",
       "type": "copy-files",
       "experimental": true,
+      "retired": true,
       "from": "{wrapper}/Contents/Frameworks/renderer/dxmt/wine/x86_64-windows",
       "to": "{game}/Chameleon/Binaries/Win64",
       "files": ["d3d10core.dll", "d3d11.dll", "dxgi.dll", "nvapi64.dll", "nvngx.dll", "winemetal.dll"],

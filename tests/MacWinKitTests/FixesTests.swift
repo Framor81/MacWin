@@ -102,20 +102,37 @@ import Testing
         #expect(!fix.available && fix.reason.contains("Missing files"))
     }
 
-    @Test func experimentalFixNeedsExplicitID() throws {
+    @Test func retiredFixIsNeverAppliedAndGetsUndone() throws {
         let wrapper = temp.url / "MacWin.app"
         let dxmt = temp.mkdir("MacWin.app/Contents/Frameworks/renderer/dxmt/wine/x86_64-windows")
-        for name in meccha.fixes[1]["files"]!.array!.compactMap(\.string) { try writeText("dxmt", to: dxmt / name) }
+        let files = meccha.fixes[1]["files"]!.array!.compactMap(\.string)
+        for name in files { try writeText("dxmt", to: dxmt / name) }
         try attachSikarugirWrapper("steam-main", wrapper: wrapper, paths)
         let apps = "MacWin.app/Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/steamapps"
         let shipping = temp.mkdir("\(apps)/common/MECCHA CHAMELEON/Chameleon/Binaries/Win64")
         temp.write("\(apps)/appmanifest_4704690.acf", acf(4704690, "MECCHA CHAMELEON"))
 
         #expect(try applyFixes(meccha, paths: paths) == "No applicable fixes.")
+        #expect(throws: MacWinError.self) { try applyFixes(meccha, paths: self.paths, id: "meccha-app-local-dxmt-renderer") }
         #expect(!(shipping / "d3d11.dll").exists)
-        #expect(try applyFixes(meccha, paths: paths, id: "meccha-app-local-dxmt-renderer").contains("applied (6 copied"))
-        #expect(try undoFixes(meccha, paths: paths, id: "meccha-app-local-dxmt-renderer").contains("undone (6 removed)"))
-        #expect(!(shipping / "d3d11.dll").exists)
+
+        // Applied by an earlier MacWin: DXMT's DLLs sit next to the game and override D3DMetal.
+        for name in files { try writeText("dxmt", to: shipping / name) }
+        let copied = files.map { "\"\($0)\"" }.joined(separator: ", ")
+        try writeText(#"{"fix_id": "meccha-app-local-dxmt-renderer", "copied": [\#(copied)], "skipped_existing": []}"#,
+                      to: shipping / ".macwin-dxmt-renderer.json")
+        #expect(try planFixes(meccha, paths: paths)[1].applied)
+        #expect(undoRetiredFixes(meccha, paths: paths) == [meccha.fixes[1]["title"]!.string!])
+        #expect(!(shipping / "d3d11.dll").exists && !(shipping / "dxgi.dll").exists)
+        #expect(undoRetiredFixes(meccha, paths: paths).isEmpty)
+    }
+
+    @Test func d3dmetalNeedsItsDirectX12Files() throws {
+        let app = temp.url / "W.app"
+        temp.renderers("W.app", ["d3dmetal"])
+        #expect(rendererComplete(app, "d3dmetal"))
+        temp.write("W.app/Contents/Frameworks/renderer/d3dmetal/wine/x86_64-windows/d3d12.dll", "")  // a placeholder
+        #expect(!rendererComplete(app, "d3dmetal"))
     }
 
     @Test func manifestFromAnEarlierReleaseStillUndoes() throws {

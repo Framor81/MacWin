@@ -64,7 +64,10 @@ public func rendererPath(_ wrapper: URL, _ renderer: String) -> URL { wrapper / 
 func rendererFiles(_ renderer: String) -> [String] {
     var files = ["wine/x86_64-windows/d3d11.dll"]
     if renderer == "d3dmetal" {
-        files += ["wine/x86_64-unix/d3d11.so", "external/libd3dshared.dylib", "external/D3DMetal.framework/D3DMetal"]
+        // DirectX 12 games need d3d12 and dxgi too; old templates can ship those as empty placeholders.
+        files += ["wine/x86_64-windows/d3d12.dll", "wine/x86_64-windows/dxgi.dll",
+                  "wine/x86_64-unix/d3d11.so", "wine/x86_64-unix/d3d12.so", "wine/x86_64-unix/dxgi.so",
+                  "external/libd3dshared.dylib", "external/D3DMetal.framework/D3DMetal"]
     }
     return files
 }
@@ -286,6 +289,7 @@ public func repairRenderersDownloadingIfNeeded(_ wrapper: URL, files: URL = sika
 public func launchProfile(_ profile: GameProfile, prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(),
                           runners: [Runner]? = nil, extraEnv: Env = Env(), say: (String) -> Void = { print($0) }) throws -> LaunchResult {
     if let renderer = profile.renderer, let wrapper = try? wrapperPath(prefixID, paths) { repairRenderer(wrapper, renderer) }
+    for title in undoRetiredFixes(profile, prefixID: prefixID, paths: paths) { say("Undid \"\(title)\", which stops this game's graphics working.") }
     let dryRun = try buildDryRun(profile, prefixID: prefixID, paths: paths, runners: runners)
     var blockers = dryRun.blockers
     if dryRun.ready, let command = dryRun.command, let steamExe = dryRun.prefix.steamExe, needsRunningSteam(profile, command) {

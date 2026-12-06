@@ -10,6 +10,8 @@ public struct FixAction {
     public let description: String
     public let kind: String
     public let experimental: Bool
+    /// A fix found to do harm. Never applied again; MacWin undoes it where it's applied.
+    public let retired: Bool
     public let target: URL
     public let backup: URL
     public let available: Bool
@@ -60,7 +62,7 @@ func planFix(_ spec: JSONValue, _ values: Placeholders) -> FixAction {
     let id = spec["id"]!.string!, type = spec["type"]!.string!
     func action(target: URL, backup: URL, available: Bool, applied: Bool, reason: String = "", source: URL? = nil) -> FixAction {
         FixAction(id: id, title: spec["title"]!.string!, description: spec["description"]?.string ?? "", kind: type,
-                  experimental: spec["experimental"]?.truthy ?? false, target: target, backup: backup,
+                  experimental: spec["experimental"]?.truthy ?? false, retired: spec["retired"]?.truthy ?? false, target: target, backup: backup,
                   available: available, applied: applied, reason: reason, spec: spec, source: source)
     }
     if type == "ini-set" {
@@ -173,7 +175,7 @@ public func formatFixes(_ fixes: [FixAction]) -> String {
     if fixes.isEmpty { return "No fixes available." }
     var lines = ["Available fixes", "==============="]
     for fix in fixes {
-        lines += ["", fix.id + (fix.experimental ? " (experimental)" : ""), "Title: \(fix.title)", "Available: \(fix.available ? "yes" : "no")"]
+        lines += ["", fix.id + (fix.retired ? " (retired: undo only)" : fix.experimental ? " (experimental)" : ""), "Title: \(fix.title)", "Available: \(fix.available ? "yes" : "no")"]
         if !fix.reason.isEmpty { lines.append("Reason: \(fix.reason)") }
         lines += ["Applied: \(fix.applied ? "yes" : "no")", "Target: \(fix.target.path)"]
         if fix.backup != fix.target { lines.append("Backup: \(fix.backup.path)") }
@@ -186,9 +188,19 @@ public func selectFixes(_ fixes: [FixAction], id: String?, undo: Bool = false) t
     if let id {
         let selected = fixes.filter { $0.id == id }
         if selected.isEmpty { throw MacWinError("Unknown fix '\(id)'. Inspect available ids with `macwin fixes plan`.") }
+        if !undo, let fix = selected.first, fix.retired { throw MacWinError("'\(fix.title)' is retired because it breaks the game. It can only be undone.") }
         return selected
     }
-    return fixes.filter { undo || !$0.experimental }
+    return fixes.filter { undo || (!$0.experimental && !$0.retired) }
+}
+
+/// Undo retired fixes that are still applied to this game (for example one that put DXMT's DLLs next to the
+/// game, overriding D3DMetal). Returns the titles of what was undone.
+@discardableResult
+public func undoRetiredFixes(_ profile: GameProfile, prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths()) -> [String] {
+    guard profile.fixes.contains(where: { $0["retired"]?.truthy ?? false }) else { return [] }
+    let applied = ((try? planFixes(profile, prefixID: prefixID, paths: paths)) ?? []).filter { $0.retired && $0.applied }
+    return applied.compactMap { fix in (try? undoFixes(profile, prefixID: prefixID, paths: paths, id: fix.id)).map { _ in fix.title } }
 }
 
 public func applyFixes(_ profile: GameProfile, prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(), id: String? = nil) throws -> String {

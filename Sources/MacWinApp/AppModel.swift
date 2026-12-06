@@ -560,9 +560,15 @@ struct LibraryItem: Identifiable, Equatable {
                 begin(4, "Checking D3DMetal, DXMT and DXVK…")
                 let (repaired, missing) = try repairRenderersDownloadingIfNeeded(w.app, say: say)
                 let layers = neededRenderers.map { (names[$0] ?? $0) + (rendererComplete(w.app, $0) ? " ok" : " missing") }.joined(separator: ", ")
-                if !missing.isEmpty { set(4, .problem, layers) }
-                else if !repaired.isEmpty { fixed.append("restored \(list(repaired))"); set(4, .fixed, "Restored \(list(repaired)). " + layers) }
-                else { set(4, .ok, layers) }
+                // Old fixes that put another layer's files in a game's folder override these, so undo them.
+                let undone = loadProfiles().flatMap { profile in
+                    undoRetiredFixes(profile, prefixID: prefixID, paths: paths).map { "\(profile.name): \($0)" }
+                }
+                if !undone.isEmpty { fixed.append("undid \(undone.count) old fix\(undone.count == 1 ? "" : "es") that overrode the graphics layers") }
+                let undoneText = undone.isEmpty ? "" : " Undid: " + undone.joined(separator: "; ") + "."
+                if !missing.isEmpty { set(4, .problem, layers + undoneText) }
+                else if !repaired.isEmpty { fixed.append("restored \(list(repaired))"); set(4, .fixed, "Restored \(list(repaired)). " + layers + undoneText) }
+                else { set(4, undone.isEmpty ? .ok : .fixed, layers + undoneText) }
 
                 begin(5, "Comparing the template, Wine engine and D3DMetal with the tested versions…")
                 let versions = wrapperVersions(w.app)
