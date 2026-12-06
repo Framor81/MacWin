@@ -74,7 +74,6 @@ struct LibraryItem: Identifiable, Equatable {
     let paths = AppPaths()
 
     var sikarugir: CheckState = .checking
-    var creatorInstalled = false
     var steamInstalled: CheckState = .checking
     var steamReady = false
     var loaded = false  // the first status check has finished
@@ -115,8 +114,6 @@ struct LibraryItem: Identifiable, Equatable {
         guard !refreshing else { return }
         refreshing = true
         DispatchQueue.global().async {
-            let creator = ["/Applications/Sikarugir Creator.app", NSHomeDirectory() + "/Applications/Sikarugir Creator.app"]
-                .contains { FileManager.default.fileExists(atPath: $0) }
             let files = (try? findSikarugirFiles()) != nil
             let prefix = try? prefixStatus(self.prefixID, self.paths)
             let ready = prefix?.ready ?? false
@@ -135,10 +132,8 @@ struct LibraryItem: Identifiable, Equatable {
                 for item in library { if let dir = item.installDir, let found = pids[dir] { running[item.id] = found } }
             }
             DispatchQueue.main.async {
-                self.creatorInstalled = creator
                 self.sikarugir = files || ready ? .ok("Template and Wine engine ready")
-                    : creator ? .needed("Open Sikarugir Creator once so it downloads its template and Wine engine.")
-                    : .needed("Install Sikarugir, the free Wine wrapper MacWin builds on.")
+                    : .needed("The free Wine engine MacWin builds on, about 250 MB from Sikarugir's official GitHub.")
                 self.steamReady = ready
                 self.steamInstalled = ready ? .ok("Installed in \(prefix?.path.pathComponents.dropLast(3).last ?? "your wrapper")")
                     : .needed("Not set up yet. Set Up builds it and opens Steam so you can sign in.")
@@ -331,7 +326,7 @@ struct LibraryItem: Identifiable, Equatable {
         refresh()
     }
 
-    var installingSikarugir: String?  // progress while MacWin downloads and installs Creator
+    var installingSikarugir: String?  // progress while MacWin downloads Sikarugir's template and engine
     var installingRosetta = false
 
     func checkRosetta() {
@@ -353,22 +348,12 @@ struct LibraryItem: Identifiable, Equatable {
         }
     }
 
-    /// Download Sikarugir Creator from its official GitHub releases, install it, and open it once.
+    /// Download Sikarugir's template and Wine engine (the tested versions) from its official GitHub.
     func installSikarugir() {
-        installingSikarugir = "Checking the latest version…"
+        installingSikarugir = "Starting the download…"
         work {
-            let release = try latestCreatorRelease()
-            try installCreator(release, say: { line in DispatchQueue.main.async { self.installingSikarugir = line } })
-        } done: { ok in
-            self.installingSikarugir = nil
-            if ok { self.openCreator() }
-        }
-    }
-
-    func openCreator() {
-        let url = ["/Applications/Sikarugir Creator.app", NSHomeDirectory() + "/Applications/Sikarugir Creator.app"]
-            .map(URL.init(fileURLWithPath:)).first { FileManager.default.fileExists(atPath: $0.path) }
-        if let url { NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
+            try downloadSikarugirFiles(say: { line in DispatchQueue.main.async { self.installingSikarugir = line } })
+        } done: { _ in self.installingSikarugir = nil }
     }
 
     func showGameFolder(_ game: GameProfile) {

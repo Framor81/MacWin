@@ -26,11 +26,7 @@ struct SetupView: View {
                         if model.installingSikarugir != nil {
                             ProgressView().controlSize(.small)
                         } else if case .needed = model.sikarugir {
-                            if model.creatorInstalled {
-                                Button("Open Sikarugir Creator") { model.openCreator() }
-                            } else {
-                                Button("Install Sikarugir") { model.installSikarugir() }.buttonStyle(.borderedProminent)
-                            }
+                            Button("Download") { model.installSikarugir() }.buttonStyle(.borderedProminent)
                         }
                     }
                     Divider().padding(.leading, 56)
@@ -67,9 +63,6 @@ struct SetupView: View {
 
     var sikarugirState: CheckState {
         if let progress = model.installingSikarugir { return .needed(progress) }
-        if case .needed = model.sikarugir, !model.creatorInstalled {
-            return .needed("The free Wine wrapper MacWin builds on. MacWin downloads it from Sikarugir's official GitHub.")
-        }
         return model.sikarugir
     }
 

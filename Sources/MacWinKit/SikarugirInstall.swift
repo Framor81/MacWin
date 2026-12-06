@@ -1,115 +1,116 @@
 import CryptoKit
 import Foundation
 
-/// Sikarugir Creator, downloaded from its official releases. (Its own installer warns that other sites
-/// offering "Sikarugir" are not the project's.)
-public let creatorReleasesPage = "https://github.com/Sikarugir-App/Creator/releases/latest"
-let creatorLatestAPI = URL(string: "https://api.github.com/repos/Sikarugir-App/Creator/releases/latest")!
-
-public struct CreatorRelease: Equatable {
-    public let version: String
+/// The two Sikarugir files MacWin builds a wrapper from, pinned to the versions every supported game was
+/// tested with, and checked against the checksums GitHub publishes for them. Downloading them here means
+/// nobody has to open Sikarugir Creator or choose an engine. (Sikarugir's own installer warns that other
+/// sites offering "Sikarugir" are not the project's.)
+public struct SikarugirDownload: Equatable {
+    public let name: String
     public let url: URL
-    public let size: Int
-    public let sha256: String?
+    public let size: Int64
+    public let sha256: String
 }
 
-/// The newest Creator release: its one `Creator-v<version>.tar.xz` file and that file's checksum.
-public func parseCreatorRelease(_ data: Data) throws -> CreatorRelease {
-    guard let release = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let tag = release["tag_name"] as? String,
-          let assets = release["assets"] as? [[String: Any]] else {
-        throw MacWinError("GitHub sent an unexpected answer about Sikarugir's releases.")
-    }
-    for asset in assets {
-        guard let name = asset["name"] as? String, name.hasPrefix("Creator-"), name.hasSuffix(".tar.xz"),
-              let link = asset["browser_download_url"] as? String, let url = URL(string: link),
-              url.host == "github.com", url.path.hasPrefix("/Sikarugir-App/Creator/") else { continue }
-        let digest = (asset["digest"] as? String).flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
-        return CreatorRelease(version: tag.hasPrefix("v") ? String(tag.dropFirst()) : tag, url: url,
-                              size: asset["size"] as? Int ?? 0, sha256: digest)
-    }
-    throw MacWinError("Sikarugir's latest release (\(tag)) has no Creator download.")
+public let testedTemplate = SikarugirDownload(
+    name: "Template-1.0.11",
+    url: URL(string: "https://github.com/Sikarugir-App/Template/releases/download/v1.0/Template-1.0.11.tar.xz")!,
+    size: 84_533_420, sha256: "9fa15479e7ff6abd99c1d07be285fb95f41fc6991586502427152b1f7d6ccb8a")
+
+public let testedEngine = SikarugirDownload(
+    name: "WS12WineSikarugir10.0_6",
+    url: URL(string: "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_6.tar.xz")!,
+    size: 166_304_096, sha256: "9da7ee0cbf386522f3a9906943726d9c3c125dbbd9ab120e3cde80e88d6091b2")
+
+/// What still has to be downloaded into `root` (Sikarugir's Application Support folder).
+public func missingSikarugirFiles(_ root: URL = sikarugirFiles) -> [SikarugirDownload] {
+    (try? findSikarugirFiles(root)) != nil ? [] : [
+        hasChild(root / "Template", { $0.hasPrefix("Template-") && $0.hasSuffix(".app") }) ? nil : testedTemplate,
+        hasChild(root / "Engines", { $0.hasSuffix(".tar.xz") }) ? nil : testedEngine,
+    ].compactMap { $0 }
 }
 
-func fetchData(_ url: URL, timeout: TimeInterval = 30) throws -> Data {
-    var request = URLRequest(url: url, timeoutInterval: timeout)
-    request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-    request.setValue("MacWin", forHTTPHeaderField: "User-Agent")
-    let done = DispatchSemaphore(value: 0)
-    var result: Result<Data, Error> = .failure(MacWinError("No answer from \(url.host ?? "the server")."))
-    URLSession.shared.dataTask(with: request) { data, response, error in
-        if let error { result = .failure(error) }
-        else if let code = (response as? HTTPURLResponse)?.statusCode, code != 200 {
-            result = .failure(MacWinError("\(url.host ?? "The server") answered \(code). Check your internet connection and try again."))
-        } else if let data { result = .success(data) }
-        done.signal()
-    }.resume()
-    done.wait()
-    return try result.get()
+func hasChild(_ dir: URL, _ match: (String) -> Bool) -> Bool {
+    ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).contains(where: match)
 }
 
-public func latestCreatorRelease() throws -> CreatorRelease {
-    try parseCreatorRelease(fetchData(creatorLatestAPI))
-}
-
-public func installedCreator() -> URL? {
-    [URL(fileURLWithPath: "/Applications/Sikarugir Creator.app"), URL(fileURLWithPath: NSHomeDirectory()) / "Applications/Sikarugir Creator.app"]
-        .first(where: \.exists)
-}
-
-/// Download Creator, check it against GitHub's checksum, and put it in Applications
-/// (or `~/Applications` when /Applications isn't writable). Returns the installed app.
-@discardableResult
-public func installCreator(_ release: CreatorRelease, into applications: URL? = nil, say: (String) -> Void = { print($0) }) throws -> URL {
-    let work = FileManager.default.temporaryDirectory / "macwin-creator-\(UUID().uuidString)"
+/// Download whatever is missing, check each file, and put it where Sikarugir keeps it:
+/// the template unpacked in `Template/`, the engine as-is in `Engines/`.
+public func downloadSikarugirFiles(into root: URL = sikarugirFiles, say: @escaping (String) -> Void = { print($0) }) throws {
+    let needed = missingSikarugirFiles(root)
+    if needed.isEmpty { return say("Sikarugir's template and Wine engine are already here.") }
+    let total = needed.reduce(Int64(0)) { $0 + $1.size }
+    let work = FileManager.default.temporaryDirectory / "macwin-sikarugir-\(UUID().uuidString)"
     try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: work) }
 
-    say("Downloading Sikarugir Creator \(release.version)…")
-    let archive = work / release.url.lastPathComponent
-    try fetchData(release.url, timeout: 300).write(to: archive)
-    let data = try Data(contentsOf: archive)
-    if release.size > 0, data.count != release.size {
-        throw MacWinError("The download was incomplete (\(data.count) of \(release.size) bytes). Try again.")
-    }
-    if let expected = release.sha256 {
-        let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        guard actual == expected.lowercased() else {
-            throw MacWinError("The download doesn't match the checksum GitHub lists for it, so MacWin didn't install it.")
+    var before: Int64 = 0
+    for file in needed {
+        let archive = work / file.url.lastPathComponent
+        try download(file.url, to: archive) { written in
+            say("Downloading Sikarugir… \(megabytes(before + written)) of \(megabytes(total))")
+        }
+        before += file.size
+        guard try fileSHA256(archive) == file.sha256 else {
+            throw MacWinError("\(file.url.lastPathComponent) doesn't match the checksum GitHub lists for it, so MacWin didn't use it. Try again.")
+        }
+        if file == testedEngine {
+            let engines = root / "Engines"
+            try FileManager.default.createDirectory(at: engines, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: archive, to: engines / archive.lastPathComponent)
+        } else {
+            say("Unpacking the template…")
+            let templates = root / "Template"
+            try FileManager.default.createDirectory(at: templates, withIntermediateDirectories: true)
+            let tar = run(["/usr/bin/tar", "-xJf", archive.path, "-C", templates.path])
+            guard tar.status == 0 else { throw MacWinError("Couldn't unpack \(archive.lastPathComponent): \(tar.output)") }
         }
     }
-
-    say("Installing…")
-    let unpacked = work / "unpacked"
-    try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
-    let tar = run(["/usr/bin/tar", "-xJf", archive.path, "-C", unpacked.path])
-    guard tar.status == 0 else { throw MacWinError("Couldn't unpack the download: \(tar.output)") }
-    guard let app = FileManager.default.enumerator(at: unpacked, includingPropertiesForKeys: nil)?
-        .compactMap({ $0 as? URL }).first(where: { $0.lastPathComponent == "Sikarugir Creator.app" }) else {
-        throw MacWinError("The download doesn't contain Sikarugir Creator.app.")
-    }
-    // Creator ships ad-hoc signed; if unpacking left the signature invalid, re-sign it the way its own installer does.
-    if run(["/usr/bin/codesign", "--verify", "--deep", "--strict", app.path]).status != 0 {
-        let sign = run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", app.path])
-        guard sign.status == 0 else { throw MacWinError("Couldn't prepare Sikarugir Creator: \(sign.output)") }
-    }
-
-    let home = URL(fileURLWithPath: NSHomeDirectory())
-    let system = URL(fileURLWithPath: "/Applications")
-    let folder = applications ?? (FileManager.default.isWritableFile(atPath: system.path) ? system : home / "Applications")
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let destination = folder / "Sikarugir Creator.app"
-    if destination.exists { try FileManager.default.trashItem(at: destination, resultingItemURL: nil) }
-    try FileManager.default.moveItem(at: app, to: destination)
-    if applications == nil {  // Creator keeps its wrappers here
-        try FileManager.default.createDirectory(at: home / "Applications/Sikarugir", withIntermediateDirectories: true)
-    }
-    say("Installed Sikarugir Creator \(release.version) in \(tildePath(destination.path)).")
-    return destination
+    _ = try findSikarugirFiles(root)  // fails with a clear message if the files aren't usable
+    say("Sikarugir is ready.")
 }
 
-func tildePath(_ path: String) -> String {  // "/Users/me/x" → "~/x"
-    path.hasPrefix(NSHomeDirectory()) ? "~" + path.dropFirst(NSHomeDirectory().count) : path
+func megabytes(_ bytes: Int64) -> String { "\(bytes / 1_000_000) MB" }
+
+func fileSHA256(_ url: URL) throws -> String {
+    let handle = try FileHandle(forReadingFrom: url)
+    defer { try? handle.close() }
+    var hasher = SHA256()
+    while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+    return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+}
+
+/// Download a file to `destination`, reporting bytes written as it goes.
+func download(_ url: URL, to destination: URL, progress: @escaping (Int64) -> Void) throws {
+    final class Delegate: NSObject, URLSessionDownloadDelegate {
+        let destination: URL, progress: (Int64) -> Void
+        let done = DispatchSemaphore(value: 0)
+        var failure: Error?
+        var lastReport = Date.distantPast
+        init(_ destination: URL, _ progress: @escaping (Int64) -> Void) { self.destination = destination; self.progress = progress }
+
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
+                        totalBytesWritten written: Int64, totalBytesExpectedToWrite _: Int64) {
+            if Date().timeIntervalSince(lastReport) > 0.5 { lastReport = Date(); progress(written) }
+        }
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+            if let code = (downloadTask.response as? HTTPURLResponse)?.statusCode, code != 200 {
+                failure = MacWinError("GitHub answered \(code) for \(downloadTask.originalRequest?.url?.lastPathComponent ?? "a download"). Try again later.")
+                return
+            }
+            do { try FileManager.default.moveItem(at: location, to: destination) } catch { failure = error }
+        }
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if let error { failure = MacWinError("The download stopped: \(error.localizedDescription) Check your connection and try again.") }
+            done.signal()
+        }
+    }
+    let delegate = Delegate(destination, progress)
+    let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
+    session.downloadTask(with: url).resume()
+    delegate.done.wait()
+    session.finishTasksAndInvalidate()
+    if let failure = delegate.failure { throw failure }
 }
 
 /// Install Rosetta 2. macOS asks for an administrator password in its own window.

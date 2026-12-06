@@ -10,8 +10,8 @@ let steamProgram = "/Program Files (x86)/Steam/steam.exe"
 let marker = "Contents/macwin-setup"
 public let sikarugirFiles = FileManager.default.homeDirectoryForCurrentUser / "Library/Application Support/Sikarugir"
 public let wrappersDir = FileManager.default.homeDirectoryForCurrentUser / "Applications/Sikarugir"
-let openCreator = "Install Sikarugir Creator with `macwin sikarugir install` (or the Setup page in the app), "
-    + "open it once and let it download its template and engine, then run `macwin setup` again."
+let openCreator = "Run `macwin sikarugir install` (or click Download on the app's Setup page) to get them, "
+    + "then run `macwin setup` again."
 
 public enum SetupEvent: Equatable {
     case step(Int, String)  // a step starts

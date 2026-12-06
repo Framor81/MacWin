@@ -29,9 +29,9 @@ import Testing
         #expect(engine.lastPathComponent == "WS12WineSikarugir10.0_6.tar.xz")
     }
 
-    @Test func missingFilesPointToCreator() {
+    @Test func missingFilesSayHowToGetThem() {
         #expect(throws: MacWinError.self) { try findSikarugirFiles(temp.url / "empty") }
-        do { _ = try findSikarugirFiles(temp.url / "empty") } catch { #expect("\(error)".contains("Sikarugir Creator")) }
+        do { _ = try findSikarugirFiles(temp.url / "empty") } catch { #expect("\(error)".contains("macwin sikarugir install")) }
     }
 
     @Test func createsWrapperOnce() throws {

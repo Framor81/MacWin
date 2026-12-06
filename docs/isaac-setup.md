@@ -21,7 +21,7 @@ MacWin opens on **Setup** until everything is ready:
 | Step | What to do |
 | --- | --- |
 | Rosetta 2 | If it isn't installed, click **Install Rosetta**. macOS asks for your password in its own window. Windows programs need Apple's Rosetta translator. |
-| Sikarugir | Click **Install Sikarugir**. MacWin downloads Sikarugir Creator from [its official releases](https://github.com/Sikarugir-App/Creator/releases), checks it against GitHub's checksum and installs it, then opens it. Let it download its template and Wine engine; you don't need to make a wrapper in it. (Other sites offering "Sikarugir" aren't the project's.) |
+| Sikarugir | Click **Download**. MacWin downloads Sikarugir's wrapper template and Wine engine (about 250 MB) from Sikarugir's official GitHub, the exact versions every supported game was tested with (Template 1.0.11, engine `WS12WineSikarugir10.0_6`), and checks each against GitHub's checksum. You don't need Sikarugir Creator or to choose an engine. (Other sites offering "Sikarugir" aren't the project's.) |
 | Windows Steam | Click **Set Up**. MacWin creates `~/Applications/Sikarugir/MacWin Steam.app`, downloads Steam's installer from Valve and installs Windows Steam. Steam then updates itself for a few minutes. |
 | Sign in to Steam | Sign in in Steam's own window with your Steam account. The sidebar turns green: **Signed in to Steam**. |
 

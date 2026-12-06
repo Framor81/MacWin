@@ -12,8 +12,11 @@ public struct Runner: Equatable {
 public func discoverRunners() -> [Runner] {
     var runners: [Runner] = []
     let home = FileManager.default.homeDirectoryForCurrentUser
+    // Games run with the wrapper's own Wine; Sikarugir counts as present once its files are, with or without Creator.
     if let creator = [URL(fileURLWithPath: "/Applications/Sikarugir Creator.app"), home / "Applications/Sikarugir Creator.app"].first(where: \.exists) {
         runners.append(Runner(id: "sikarugir", name: "Sikarugir", path: creator, warnings: []))
+    } else if (try? findSikarugirFiles()) != nil {
+        runners.append(Runner(id: "sikarugir", name: "Sikarugir", path: sikarugirFiles, warnings: []))
     }
     if let wine = which("wine") {
         runners.append(Runner(id: "wine", name: "Wine", path: URL(fileURLWithPath: wine), warnings: [

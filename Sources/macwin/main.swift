@@ -6,7 +6,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let usage = """
 usage: macwin <command> [options]
 
-  sikarugir install [--to FOLDER]        Download Sikarugir Creator from its official releases and install it.
+  sikarugir install [--to FOLDER]        Download Sikarugir's template and Wine engine (the tested versions).
   setup [--name NAME] [--prefix ID]      Create a Sikarugir wrapper with Windows Steam and sign in.
   list                                   List supported games.
   doctor [--json]                        Check this Mac's prerequisites.
@@ -149,9 +149,7 @@ func command(_ argv: [String]) throws {
         print(formatPrefixRecord(try createPrefix(a.optionalID(), runnerID: a.options["--runner"])))
     case ("sikarugir", "install"):
         let a = try args(["--to"])
-        let release = try latestCreatorRelease()
-        try installCreator(release, into: a.options["--to"].map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) })
-        if a.options["--to"] == nil { print("Next: open Sikarugir Creator once so it downloads its template and Wine engine.") }
+        try downloadSikarugirFiles(into: a.options["--to"].map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) } ?? sikarugirFiles)
     case ("steam", "apps"):
         let id = try args().optionalID()
         print(try formatSteamApps(prefixID: id, prefix: prefixStatus(id).path, profiles: loadProfiles()))
