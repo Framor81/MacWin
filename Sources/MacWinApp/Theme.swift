@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// MacWin's colors. Light mode keeps the standard macOS look; dark mode is navy rather than black,
@@ -26,5 +27,12 @@ struct CardStyle: ShapeStyle {
 enum Appearance: String, CaseIterable, Identifiable {
     case system = "System", light = "Light", dark = "Dark"
     var id: Self { self }
-    var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
+    /// nil follows the Mac's own setting.
+    var nsAppearance: NSAppearance? {
+        switch self {
+        case .system: return nil
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        }
+    }
 }

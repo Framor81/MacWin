@@ -29,7 +29,8 @@ struct AboutView: View {
                 Section(title: "Privacy", icon: "lock.fill", color: .blue) {
                     Text("""
                     No accounts, analytics or telemetry. MacWin never sees your Steam password: you sign in in Steam's \
-                    own window. Its only network request is downloading Steam's installer from Valve during Setup. \
+                    own window. MacWin itself only goes online to download Sikarugir's Wine engine from GitHub and \
+                    Steam's installer from Valve during Setup, and to check GitHub when you click Check for Updates. \
                     Game artwork is read from Steam's cache on your Mac, and logs stay in ~/Library/Logs/MacWin.
                     """)
                 }

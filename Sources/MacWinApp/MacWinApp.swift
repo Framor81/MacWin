@@ -20,7 +20,9 @@ struct MacWinApp: App {
     var body: some Scene {
         Window("MacWin", id: "main") {
             RootView(model: model).frame(minWidth: 860, minHeight: 580).tint(accent)
-                .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
+                // Set the whole app's appearance through AppKit: SwiftUI's preferredColorScheme doesn't
+                // reliably go back to the system setting, which left black text on navy.
+                .onChange(of: appearance, initial: true) { NSApp.appearance = Appearance(rawValue: appearance)?.nsAppearance }
         }
         .windowStyle(.hiddenTitleBar)
         .commands {

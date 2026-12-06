@@ -9,7 +9,7 @@ Please report security issues privately through [GitHub's private vulnerability 
 ## What MacWin promises
 
 - It never asks for, stores or sees your Steam password. You sign in in Steam's own window.
-- It makes one network request: downloading Steam's installer from Valve during setup, checked to be a Windows installer.
+- It goes online only to download Sikarugir's template and Wine engine from Sikarugir's GitHub releases and Steam's installer from Valve during setup, and to check GitHub's latest MacWin release when you click Check for Updates. Every download is checked: Sikarugir's files and MacWin updates against GitHub's SHA-256, Steam's installer as a Windows installer, updates also as a validly signed MacWin.
 - It never removes macOS quarantine or disables Gatekeeper.
 - It changes game files only through a profile's fixes, after backing them up, and each fix can be undone.
 
