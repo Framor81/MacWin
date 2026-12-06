@@ -8,7 +8,7 @@ import Testing
         #expect(missingSikarugirFiles(temp.url) == [testedTemplate, testedEngine])
         temp.mkdir("Template/Template-1.0.2.app/Contents")  // too old: no D3DMetal, so it doesn't count
         #expect(missingSikarugirFiles(temp.url) == [testedTemplate, testedEngine])
-        for renderer in ["d3dmetal", "dxmt", "dxvk"] { temp.write("Template/Template-1.0.29.app/Contents/Frameworks/renderer/\(renderer)/wine/x") }
+        temp.renderers("Template/Template-1.0.29.app")
         #expect(missingSikarugirFiles(temp.url) == [testedEngine])  // any complete template Creator left is fine
         temp.write("Engines/WS12WineSikarugir11.0_1.tar.xz")
         #expect(missingSikarugirFiles(temp.url).isEmpty)

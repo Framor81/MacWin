@@ -39,6 +39,7 @@ import Testing
         #expect(value("template") == "compatibility.yml" && value("game") == "Raft, 648800")
         #expect(value("environment")?.contains("macOS 15.7") == true && value("versions")?.contains("MacWin \(version)") == true)
         #expect(value("environment")?.contains("GB memory") == true)
-        #expect(value("details")?.contains("starts `Raft.exe`") == true)
+        #expect(value("versions")?.contains("starts `Raft.exe`") == true)
+        #expect(value("details") == nil)  // left for the person to type in
     }
 }

@@ -42,8 +42,7 @@ import Testing
         let app = temp.mkdir("MacWin.app")
         temp.write("MacWin.app/Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/steam.exe")
         temp.mkdir("MacWin.app/Contents/SharedSupport/wine/bin")
-        temp.mkdir("MacWin.app/Contents/Frameworks/renderer/d3dmetal/wine")
-        temp.mkdir("MacWin.app/Contents/Frameworks/renderer/d3dmetal/external")
+        temp.renderers("MacWin.app", ["d3dmetal"])
         writePlist(plist, to: app)
         try attachSikarugirWrapper("steam-main", wrapper: app, temp.paths)
         return app
@@ -98,7 +97,7 @@ import Testing
         let temp = TempDir()
         let app = try wrapper(temp)
         let files = temp.url / "Sikarugir"  // the test wrapper has D3DMetal only
-        for renderer in ["d3dmetal", "dxmt", "dxvk"] { temp.write("Sikarugir/Template/Template-1.0.11.app/Contents/Frameworks/renderer/\(renderer)/wine/lib") }
+        temp.renderers("Sikarugir/Template/Template-1.0.11.app")
         temp.write("Sikarugir/Engines/WS12WineSikarugir10.0_6.tar.xz")
         var said: [String] = []
         let result = try repairRenderersDownloadingIfNeeded(app, files: files) { said.append($0) }
@@ -107,15 +106,27 @@ import Testing
         #expect(again.repaired.isEmpty && again.stillMissing.isEmpty)
     }
 
+    @Test func emptyPlaceholderD3DMetalIsReplaced() throws {
+        // Old Sikarugir templates have the folders but empty files; the game then can't create a D3D11 device.
+        let temp = TempDir()
+        let app = try wrapper(temp)
+        for file in rendererFiles("d3dmetal") { temp.write("MacWin.app/Contents/Frameworks/renderer/d3dmetal/\(file)", "") }
+        #expect(!rendererComplete(app, "d3dmetal"))
+        temp.renderers("Sikarugir/Template/Template-1.0.11.app")
+        temp.write("Sikarugir/Engines/WS12WineSikarugir10.0_6.tar.xz")
+        #expect(repairRenderer(app, "d3dmetal", files: temp.url / "Sikarugir"))
+        #expect(rendererComplete(app, "d3dmetal"))
+    }
+
     @Test func repairsAMissingRendererFromATemplate() throws {
         let temp = TempDir()
         let app = try wrapper(temp)
         try FileManager.default.removeItem(at: app / "Contents/Frameworks/renderer/d3dmetal")
         let files = temp.url / "Sikarugir"
-        for renderer in ["d3dmetal", "dxmt", "dxvk"] { temp.write("Sikarugir/Template/Template-1.0.11.app/Contents/Frameworks/renderer/\(renderer)/wine/lib") }
+        temp.renderers("Sikarugir/Template/Template-1.0.11.app")
         temp.write("Sikarugir/Engines/WS12WineSikarugir10.0_6.tar.xz")
         #expect(repairRenderer(app, "d3dmetal", files: files))
-        #expect((app / "Contents/Frameworks/renderer/d3dmetal/wine/lib").exists)
+        #expect(rendererComplete(app, "d3dmetal"))
         #expect(!repairRenderer(app, "nonexistent", files: files))
     }
 }

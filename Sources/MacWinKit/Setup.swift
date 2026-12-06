@@ -43,7 +43,7 @@ func children(_ dir: URL, where match: (String) -> Bool) -> [URL] {
 public let neededRenderers = ["d3dmetal", "dxmt", "dxvk"]
 
 func hasRenderers(_ template: URL) -> Bool {
-    neededRenderers.allSatisfy { (template / "Contents/Frameworks/renderer" / $0 / "wine").exists }
+    neededRenderers.allSatisfy { rendererComplete(template, $0) }
 }
 
 /// The template and engine to build from: the versions every game was tested with when they're here,

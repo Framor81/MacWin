@@ -37,8 +37,8 @@ body:
   - type: input
     id: versions
     attributes:
-      label: MacWin version
-      description: Shown in MacWin's About page.
+      label: MacWin version and settings
+      description: Shown in MacWin's About page. Report a Problem fills this in, with the game's settings.
       placeholder: "0.2.0"
     validations:
       required: true

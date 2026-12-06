@@ -59,6 +59,25 @@ public func wineBinary(_ wrapper: URL) -> URL { wrapper / "Contents/SharedSuppor
 
 public func rendererPath(_ wrapper: URL, _ renderer: String) -> URL { wrapper / "Contents/Frameworks/renderer" / renderer / "wine" }
 
+/// The files a graphics layer can't work without. Old Sikarugir templates ship empty placeholder folders,
+/// so a folder alone doesn't mean the layer is there.
+func rendererFiles(_ renderer: String) -> [String] {
+    var files = ["wine/x86_64-windows/d3d11.dll"]
+    if renderer == "d3dmetal" {
+        files += ["wine/x86_64-unix/d3d11.so", "external/libd3dshared.dylib", "external/D3DMetal.framework/D3DMetal"]
+    }
+    return files
+}
+
+/// True when an app (a wrapper or a template) has a working copy of the graphics layer.
+public func rendererComplete(_ app: URL, _ renderer: String) -> Bool {
+    let base = app / "Contents/Frameworks/renderer" / renderer
+    return rendererFiles(renderer).allSatisfy { file in
+        let size = (try? FileManager.default.attributesOfItem(atPath: (base / file).resolvingSymlinksInPath().path)[.size] as? Int) ?? 0
+        return size > 0
+    }
+}
+
 /// Mirror the environment Sikarugir's own launcher sets for a renderer.
 ///
 /// WINEDLLPATH_PREPEND puts the renderer's DLLs ahead of Wine's built-in ones.
@@ -144,7 +163,7 @@ public func buildDryRun(_ profile: GameProfile, prefixID: String = defaultPrefix
     if let renderer {
         if runner.id != "sikarugir" || wrapper == nil {
             blockers.append("Renderer '\(renderer)' requires a Sikarugir wrapper.")
-        } else if !rendererPath(wrapper!, renderer).exists {
+        } else if !rendererComplete(wrapper!, renderer) {
             blockers.append("The \(renderer) graphics layer is missing from your wrapper. "
                 + "Open Settings and click Repair (it downloads what's needed), then click Play again.")
         }
@@ -234,20 +253,20 @@ public struct LaunchResult {
 @discardableResult
 public func repairRenderer(_ wrapper: URL, _ renderer: String, files: URL = sikarugirFiles) -> Bool {
     let target = wrapper / "Contents/Frameworks/renderer" / renderer
-    if (target / "wine").exists { return true }
+    if rendererComplete(wrapper, renderer) { return true }
     guard let template = try? findSikarugirFiles(files).template else { return false }
     let source = template / "Contents/Frameworks/renderer" / renderer
-    guard (source / "wine").exists else { return false }
+    guard rendererComplete(template, renderer) else { return false }
     try? FileManager.default.removeItem(at: target)
     try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
     guard (try? cloneTree(source, target)) != nil else { return false }
-    return (target / "wine").exists
+    return rendererComplete(wrapper, renderer)
 }
 
 /// Check every graphics layer MacWin uses and restore the missing ones from a Sikarugir template.
 public func repairRenderers(_ wrapper: URL, files: URL = sikarugirFiles) -> (repaired: [String], stillMissing: [String]) {
     var repaired: [String] = [], stillMissing: [String] = []
-    for renderer in neededRenderers where !rendererPath(wrapper, renderer).exists {
+    for renderer in neededRenderers where !rendererComplete(wrapper, renderer) {
         if repairRenderer(wrapper, renderer, files: files) { repaired.append(renderer) } else { stillMissing.append(renderer) }
     }
     return (repaired, stillMissing)

@@ -30,6 +30,13 @@ final class TempDir {
 
 func read(_ url: URL) -> String { readText(url) ?? "" }
 
+extension TempDir {
+    /// Give an app (wrapper or template) working copies of graphics layers: the files MacWin checks for.
+    func renderers(_ app: String, _ names: [String] = ["d3dmetal", "dxmt", "dxvk"]) {
+        for name in names { for file in rendererFiles(name) { write("\(app)/Contents/Frameworks/renderer/\(name)/\(file)", "x") } }
+    }
+}
+
 func writePlist(_ values: [String: Any], to app: URL) {
     try! FileManager.default.createDirectory(at: app / "Contents", withIntermediateDirectories: true)
     try! PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0).write(to: app / "Contents/Info.plist")

@@ -12,7 +12,7 @@ import Testing
         for version in ["1.0.9", "1.0.11"] {
             let template = temp.mkdir("Sikarugir/Template/Template-\(version).app")
             temp.mkdir("Sikarugir/Template/Template-\(version).app/Contents/SharedSupport")
-            for renderer in ["d3dmetal", "dxmt", "dxvk"] { temp.write("Sikarugir/Template/Template-\(version).app/Contents/Frameworks/renderer/\(renderer)/wine/x") }
+            temp.renderers("Sikarugir/Template/Template-\(version).app")
             writePlist(["CFBundleIdentifier": "template", "Program Name and Path": "/nothing.exe"], to: template)
         }
         // A tiny engine archive with the same layout as Sikarugir's.
@@ -26,7 +26,7 @@ import Testing
 
     @Test func skipsTemplatesWithoutD3DMetalAndPrefersTheTestedOne() throws {
         temp.mkdir("Sikarugir/Template/Template-1.0.2.app/Contents")  // older than D3DMetal
-        for renderer in ["d3dmetal", "dxmt", "dxvk"] { temp.write("Sikarugir/Template/Template-1.0.29.app/Contents/Frameworks/renderer/\(renderer)/wine/x") }
+        temp.renderers("Sikarugir/Template/Template-1.0.29.app")
         #expect(try findSikarugirFiles(files).template.lastPathComponent == "Template-1.0.11.app")
         try FileManager.default.removeItem(at: files / "Template/Template-1.0.11.app")
         #expect(try findSikarugirFiles(files).template.lastPathComponent == "Template-1.0.29.app")

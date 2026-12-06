@@ -51,7 +51,9 @@ public func wrapperDescription(_ wrapper: URL?) -> String {
     guard let wrapper else { return "no wrapper" }
     let template = (NSDictionary(contentsOf: wrapper / "Contents/Info.plist")?["CFBundleShortVersionString"] as? String) ?? "?"
     let wine = readText(wrapper / "Contents/SharedSupport/wine/version")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "?"
-    return "Sikarugir template \(template), \(wine)"
+    let names = ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"]
+    let layers = neededRenderers.map { (names[$0] ?? $0) + (rendererComplete(wrapper, $0) ? " ok" : " MISSING") }.joined(separator: ", ")
+    return "Sikarugir template \(template), \(wine); graphics: \(layers)"
 }
 
 /// The issue to open. With a game: the compatibility form with its settings and log. Without: the bug form.
@@ -70,8 +72,9 @@ public func problemReportURL(game: GameProfile?, steam: String, prefixID: String
         ].compactMap { $0 }.joined(separator: ", ")
         fields = [
             ("template", "compatibility.yml"), ("title", "[Problem] \(game.name)"),
-            ("game", "\(game.name), \(game.primaryAppID)"), ("environment", mac), ("versions", versions),
-            ("details", "What happened: \n\nSettings: \(settings)."),
+            // "What happened" stays empty: GitHub resets a prefilled field while people type in it.
+            ("game", "\(game.name), \(game.primaryAppID)"), ("environment", mac),
+            ("versions", "\(versions); game settings: \(settings)"),
             ("logs", logTail(latestLogPath(game.id, paths))),
         ]
     } else {
