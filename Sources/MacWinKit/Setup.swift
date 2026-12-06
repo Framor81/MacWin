@@ -39,11 +39,23 @@ func children(_ dir: URL, where match: (String) -> Bool) -> [URL] {
     ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter(match).sorted().map { dir / $0 }
 }
 
+/// The graphics layers MacWin's profiles use. Templates older than Sikarugir's 1.0.3 have no D3DMetal.
+let neededRenderers = ["d3dmetal", "dxmt", "dxvk"]
+
+func hasRenderers(_ template: URL) -> Bool {
+    neededRenderers.allSatisfy { (template / "Contents/Frameworks/renderer" / $0 / "wine").exists }
+}
+
+/// The template and engine to build from: the versions every game was tested with when they're here,
+/// otherwise the newest. A template without the graphics layers above doesn't count.
 public func findSikarugirFiles(_ root: URL = sikarugirFiles) throws -> (template: URL, engine: URL) {
-    let template = newest(children(root / "Template") { $0.hasPrefix("Template-") && $0.hasSuffix(".app") })
-    let engine = newest(children(root / "Engines") { $0.hasSuffix(".tar.xz") })
+    let templates = children(root / "Template") { $0.hasPrefix("Template-") && $0.hasSuffix(".app") }.filter(hasRenderers)
+    let engines = children(root / "Engines") { $0.hasSuffix(".tar.xz") }
+    let template = templates.first { $0.lastPathComponent == testedTemplate.name + ".app" } ?? newest(templates)
+    let engine = engines.first { $0.lastPathComponent == testedEngine.url.lastPathComponent } ?? newest(engines)
     guard let template, let engine else {
-        throw MacWinError("Sikarugir's template or Wine engine is missing from \(root.path). \(openCreator)")
+        throw MacWinError("Sikarugir's template or Wine engine is missing from \(root.path), or the template is too old "
+            + "to include D3DMetal. \(openCreator)")
     }
     for url in [template, engine] where quarantined(url) {
         throw MacWinError("\(url.path) is quarantined by macOS. Open it with Sikarugir Creator first; MacWin won't remove quarantine.")

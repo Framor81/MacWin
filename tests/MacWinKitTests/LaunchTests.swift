@@ -91,7 +91,19 @@ import Testing
         temp.write("\(steamapps)/appmanifest_4704690.acf", acf(4704690, "MECCHA CHAMELEON"))
         temp.write("\(steamapps)/common/MECCHA CHAMELEON/Chameleon/Binaries/Win64/PenguinHotel-Win64-Shipping.exe")
         let result = try buildDryRun(meccha, paths: temp.paths, runners: [sikarugir])
-        #expect(result.blockers == ["Renderer 'd3dmetal' is missing from the Sikarugir wrapper."])
+        #expect(result.blockers.first?.contains("d3dmetal graphics layer is missing") == true)
+    }
+
+    @Test func repairsAMissingRendererFromATemplate() throws {
+        let temp = TempDir()
+        let app = try wrapper(temp)
+        try FileManager.default.removeItem(at: app / "Contents/Frameworks/renderer/d3dmetal")
+        let files = temp.url / "Sikarugir"
+        for renderer in ["d3dmetal", "dxmt", "dxvk"] { temp.write("Sikarugir/Template/Template-1.0.11.app/Contents/Frameworks/renderer/\(renderer)/wine/lib") }
+        temp.write("Sikarugir/Engines/WS12WineSikarugir10.0_6.tar.xz")
+        #expect(repairRenderer(app, "d3dmetal", files: files))
+        #expect((app / "Contents/Frameworks/renderer/d3dmetal/wine/lib").exists)
+        #expect(!repairRenderer(app, "nonexistent", files: files))
     }
 }
 

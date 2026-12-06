@@ -25,7 +25,7 @@ public let testedEngine = SikarugirDownload(
 /// What still has to be downloaded into `root` (Sikarugir's Application Support folder).
 public func missingSikarugirFiles(_ root: URL = sikarugirFiles) -> [SikarugirDownload] {
     (try? findSikarugirFiles(root)) != nil ? [] : [
-        hasChild(root / "Template", { $0.hasPrefix("Template-") && $0.hasSuffix(".app") }) ? nil : testedTemplate,
+        children(root / "Template") { $0.hasPrefix("Template-") && $0.hasSuffix(".app") }.contains(where: hasRenderers) ? nil : testedTemplate,
         hasChild(root / "Engines", { $0.hasSuffix(".tar.xz") }) ? nil : testedEngine,
     ].compactMap { $0 }
 }

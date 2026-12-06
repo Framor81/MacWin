@@ -27,6 +27,8 @@ Tested on an Apple M4 Mac. Every other game in your Windows Steam library shows 
 
 ## Get started
 
+<img src="docs/media/macwin-setup.gif" alt="MacWin setup, sped up: download the Wine engine, Set Up builds Windows Steam, Steam updates itself, then you sign in with your own Steam account" width="640">
+
 1. [Download MacWin](https://github.com/Framor81/MacWin/releases/latest) (about 1 MB), unzip it and drag it to Applications.
 2. Open it. MacWin isn't notarized yet, so macOS asks once: click **Done**, then **System Settings → Privacy & Security → Open Anyway**.
 3. In **Setup**, click **Install Rosetta** (if asked) and **Download** next to Sikarugir; MacWin gets the right Wine engine from Sikarugir's official GitHub, nothing to pick yourself. Then click **Set Up**. About a minute later Windows Steam opens; it updates itself, then asks you to sign in.

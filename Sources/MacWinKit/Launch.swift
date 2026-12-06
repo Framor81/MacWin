@@ -145,7 +145,8 @@ public func buildDryRun(_ profile: GameProfile, prefixID: String = defaultPrefix
         if runner.id != "sikarugir" || wrapper == nil {
             blockers.append("Renderer '\(renderer)' requires a Sikarugir wrapper.")
         } else if !rendererPath(wrapper!, renderer).exists {
-            blockers.append("Renderer '\(renderer)' is missing from the Sikarugir wrapper.")
+            blockers.append("The \(renderer) graphics layer is missing from your wrapper, and no Sikarugir template on this Mac has it. "
+                + "Open Setup and click Download, then click Play again.")
         }
     }
     if !blockers.isEmpty { return result(nil, blockers) }
@@ -228,8 +229,24 @@ public struct LaunchResult {
     public let summaryPath: URL
 }
 
+/// Give a wrapper a graphics layer it lacks by cloning it from a Sikarugir template (instant, no extra disk).
+/// Wrappers built from old templates, or made elsewhere, can be missing D3DMetal. Returns whether it's there now.
+@discardableResult
+public func repairRenderer(_ wrapper: URL, _ renderer: String, files: URL = sikarugirFiles) -> Bool {
+    let target = wrapper / "Contents/Frameworks/renderer" / renderer
+    if (target / "wine").exists { return true }
+    guard let template = try? findSikarugirFiles(files).template else { return false }
+    let source = template / "Contents/Frameworks/renderer" / renderer
+    guard (source / "wine").exists else { return false }
+    try? FileManager.default.removeItem(at: target)
+    try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard (try? cloneTree(source, target)) != nil else { return false }
+    return (target / "wine").exists
+}
+
 public func launchProfile(_ profile: GameProfile, prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(),
                           runners: [Runner]? = nil, extraEnv: Env = Env(), say: (String) -> Void = { print($0) }) throws -> LaunchResult {
+    if let renderer = profile.renderer, let wrapper = try? wrapperPath(prefixID, paths) { repairRenderer(wrapper, renderer) }
     let dryRun = try buildDryRun(profile, prefixID: prefixID, paths: paths, runners: runners)
     var blockers = dryRun.blockers
     if dryRun.ready, let command = dryRun.command, let steamExe = dryRun.prefix.steamExe, needsRunningSteam(profile, command) {
