@@ -27,12 +27,16 @@ public struct ProfileDraft: Equatable {
     public var arguments: String
     public var tip: String
     public var result: Result
+    /// Steam's in-game overlay (Shift+Tab). Off blocks it from loading into the game, which can fix
+    /// mouse or keyboard trouble under Wine; Steam's own window still works for invites.
+    public var steamOverlay: Bool
     var env: JSONValue?
     var fixes: [JSONValue]
 
     public static func == (a: ProfileDraft, b: ProfileDraft) -> Bool {
         a.id == b.id && a.name == b.name && a.appIDs.elementsEqual(b.appIDs, by: { $0 == $1 }) && a.program == b.program
             && a.renderer == b.renderer && a.arguments == b.arguments && a.tip == b.tip && a.result == b.result
+            && a.steamOverlay == b.steamOverlay
     }
 
     /// Settings for a game MacWin has no profile for yet: start its program with D3DMetal, which most games need.
@@ -45,6 +49,7 @@ public struct ProfileDraft: Equatable {
         self.arguments = ""
         self.tip = ""
         self.result = .notTested
+        self.steamOverlay = true
         self.env = nil
         self.fixes = []
     }
@@ -65,6 +70,7 @@ public struct ProfileDraft: Equatable {
         default: result = .notTested
         }
         env = profile.launch?["env"]
+        steamOverlay = !overlayBlocked(profile.env["WINEDLLOVERRIDES"])
         fixes = profile.fixes
     }
 
@@ -86,7 +92,7 @@ public struct ProfileDraft: Equatable {
         let args = arguments.split(separator: " ").map { JSONValue.string(String($0)) }
         if !args.isEmpty { launch.append(("arguments", .array(args))) }
         if let renderer { launch.append(("renderer", .string(renderer))) }
-        if let env { launch.append(("env", env)) }
+        if let env = launchEnv() { launch.append(("env", env)) }
         var pairs: [(String, JSONValue)] = [
             ("id", .string(id)), ("name", .string(name)),
             ("steam_app_ids", .object(appIDs.map { ($0.0, .int($0.1)) })),
@@ -98,6 +104,16 @@ public struct ProfileDraft: Equatable {
         ]
         if !fixes.isEmpty { pairs.append(("fixes", .array(fixes))) }
         return .object(pairs)
+    }
+
+    /// The profile's env with the overlay setting applied, keeping any other variables it had.
+    func launchEnv() -> JSONValue? {
+        var pairs = env?.objectPairs ?? []
+        let existing = pairs.first { $0.0 == "WINEDLLOVERRIDES" }?.1.string
+        pairs.removeAll { $0.0 == "WINEDLLOVERRIDES" }
+        let overrides = withOverlay(existing, blocked: !steamOverlay)
+        if !overrides.isEmpty { pairs.append(("WINEDLLOVERRIDES", .string(overrides))) }
+        return pairs.isEmpty ? nil : .object(pairs)
     }
 
     /// Write the profile into your profiles folder, checked the same way MacWin checks every profile.
@@ -115,7 +131,7 @@ public struct ProfileDraft: Equatable {
     public func shareURL(macOS: String = macOSVersion()) -> URL {
         let start = program.map { "Starts `\($0)` directly" } ?? "Starts through Steam"
         let graphics = renderer.map { "graphics: \($0)" } ?? "graphics: Wine's default"
-        let args = arguments.isEmpty ? "" : ", launch options: `\(arguments)`"
+        let args = (arguments.isEmpty ? "" : ", launch options: `\(arguments)`") + (steamOverlay ? "" : ", Steam overlay off")
         let fields: [(String, String)] = [
             ("template", "game_profile.yml"),
             ("title", "[Profile] \(name)"),
@@ -161,4 +177,19 @@ public func findPrograms(in gameDir: URL) -> [String] {
         found.append((rank, parts.count, rel))
     }
     return found.sorted { ($0.rank, $0.depth, $0.path) < ($1.rank, $1.depth, $1.path) }.map(\.path)
+}
+
+/// Wine DLL override that keeps Steam's overlay out of a game.
+let overlayOverride = "gameoverlayrenderer,gameoverlayrenderer64=d"
+
+func overlayBlocked(_ overrides: String?) -> Bool {
+    (overrides ?? "").split(separator: ";").contains { $0.trimmingCharacters(in: .whitespaces) == overlayOverride }
+}
+
+/// Add or remove the overlay override in a WINEDLLOVERRIDES value, leaving other overrides alone.
+func withOverlay(_ overrides: String?, blocked: Bool) -> String {
+    var parts = (overrides ?? "").split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty && $0 != overlayOverride }
+    if blocked { parts.append(overlayOverride) }
+    return parts.joined(separator: ";")
 }

@@ -49,6 +49,10 @@ struct GameSettingsSheet: View {
                         .fixedSize()
                     }
                 }
+                Toggle(isOn: $draft.steamOverlay) {
+                    Text("Steam overlay")
+                    Text("Shift+Tab in game. Turn off if the mouse or keyboard stops working; invites still work from Steam's window.")
+                }
                 Picker("How well does it run?", selection: $draft.result) {
                     ForEach(ProfileDraft.Result.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }

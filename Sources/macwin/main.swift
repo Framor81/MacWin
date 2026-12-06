@@ -20,6 +20,7 @@ usage: macwin <command> [options]
                                          Plan, apply or undo a game's fixes.
   prefix attach-sikarugir [ID] [--wrapper APP] | status [ID] | list | create [ID] [--runner R]
   steam apps [ID]                        Show which supported games are installed.
+  report [GAME]                          Print a GitHub issue link filled in for a problem (personal details removed).
   profile GAME                           Print a game's profile as JSON.
   profile check FILE                     Check a profile you wrote and explain any mistake.
 """
@@ -150,6 +151,14 @@ func command(_ argv: [String]) throws {
     case ("sikarugir", "install"):
         let a = try args(["--to"])
         try downloadSikarugirFiles(into: a.options["--to"].map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) } ?? sikarugirFiles)
+    case ("report", _):
+        let game = try (argv.count > 1 ? argv[1] : nil).map { id in
+            guard let profile = loadProfiles().first(where: { $0.id == id }) else { throw UsageError("unknown game: \(id)") }
+            return profile
+        }
+        let prefix = try? prefixStatus(defaultPrefixID)
+        let steam = prefix.map { steamRunning($0.path) ? (steamSignedIn($0.path) ? "Signed in" : "Not signed in") : "Closed" } ?? "Not set up"
+        print(problemReportURL(game: game, steam: steam).absoluteString)
     case ("steam", "apps"):
         let id = try args().optionalID()
         print(try formatSteamApps(prefixID: id, prefix: prefixStatus(id).path, profiles: loadProfiles()))

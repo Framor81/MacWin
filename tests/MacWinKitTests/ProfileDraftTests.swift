@@ -58,6 +58,25 @@ import Testing
         #expect(profile.defaultExecutable == nil && profile.renderer == nil)
     }
 
+    @Test func steamOverlayCanBeTurnedOffPerGame() throws {
+        let temp = TempDir()
+        var draft = ProfileDraft(appID: 648800, name: "Raft", programs: ["Raft.exe"])
+        #expect(draft.steamOverlay)
+        draft.steamOverlay = false
+        let profile = try loadProfileFile(try draft.save(to: temp.url))
+        #expect(profile.env["WINEDLLOVERRIDES"] == "gameoverlayrenderer,gameoverlayrenderer64=d")
+        var again = ProfileDraft(profile)
+        #expect(!again.steamOverlay && again == draft)
+        again.steamOverlay = true  // back on: the override goes away
+        #expect(try loadProfileFile(try again.save(to: temp.url)).env["WINEDLLOVERRIDES"] == nil)
+    }
+
+    @Test func overlaySwitchKeepsOtherOverrides() {
+        #expect(withOverlay("d3d9=n", blocked: true) == "d3d9=n;gameoverlayrenderer,gameoverlayrenderer64=d")
+        #expect(withOverlay("d3d9=n;gameoverlayrenderer,gameoverlayrenderer64=d", blocked: false) == "d3d9=n")
+        #expect(overlayBlocked("x=n; gameoverlayrenderer,gameoverlayrenderer64=d") && !overlayBlocked(nil))
+    }
+
     @Test func shareLinkFillsTheIssueForm() {
         let draft = ProfileDraft(appID: 1966720, name: "Lethal Company", programs: ["Lethal Company.exe"])
         let items = URLComponents(url: draft.shareURL(macOS: "15.7"), resolvingAgainstBaseURL: false)!.queryItems!

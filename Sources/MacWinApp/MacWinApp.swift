@@ -56,6 +56,7 @@ struct MacWinApp: App {
                 Divider()
                 Button("Release Notes") { model.open(releaseNotesURL(MacWinKit.version)) }
                 Button("Show Logs in Finder") { model.showLogs() }
+                Button("Report a Problem…") { model.reportProblem(nil) }
                 Button("Report a Result…") { model.open(reportURL) }
                 Button("MacWin on GitHub") { model.open(repoURL) }
             }
@@ -103,6 +104,7 @@ struct RootView: View {
         .alert("\(model.stuckGame?.profile.name ?? "The game") didn't start",
                isPresented: Binding(get: { model.stuckGame != nil }, set: { if !$0 { model.stuckGame = nil } })) {
             Button("Restart Wine") { model.stuckGame = nil; model.restartWine() }
+            Button("Report a Problem") { let game = model.stuckGame?.profile; model.stuckGame = nil; model.reportProblem(game) }
             Button("Not Now", role: .cancel) { model.stuckGame = nil }
         } message: {
             Text("Wine can get stuck, for example after a game closes badly. Restarting it quits Steam and any games, then opens Steam again. Then click Play.")

@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     let model: AppModel
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage(startSteamEarlyKey) private var startSteamEarly = false
 
     var body: some View {
         ScrollView {
@@ -20,6 +21,13 @@ struct SettingsView: View {
                             ForEach(Appearance.allCases) { Text($0.rawValue).tag($0.rawValue) }
                         }
                         .pickerStyle(.segmented).labelsHidden().frame(width: 220)
+                    }
+                }
+
+                Card(title: "Steam", icon: "gamecontroller") {
+                    Row(title: "Start Steam when MacWin opens",
+                        detail: "Steam starts in the background, so your first Play doesn't wait for it. Uses some memory while MacWin is open.") {
+                        Toggle("Start Steam when MacWin opens", isOn: $startSteamEarly).toggleStyle(.switch).labelsHidden()
                     }
                 }
 
@@ -47,6 +55,10 @@ struct SettingsView: View {
                     Divider()
                     Row(title: "Stop Everything", detail: "Closes Steam and every game in the wrapper.") {
                         Button("Stop Everything") { model.stopEverything() }.disabled(!model.steamReady)
+                    }
+                    Divider()
+                    Row(title: "Report a problem", detail: "Opens a GitHub form with your Mac, MacWin and a short log, personal details removed. You review it before sending. For a game, use its ⋯ menu.") {
+                        Button("Report a Problem…") { model.reportProblem(nil) }
                     }
                 }
 

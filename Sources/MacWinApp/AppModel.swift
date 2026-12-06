@@ -3,6 +3,8 @@ import Foundation
 import MacWinKit
 import Observation
 
+let startSteamEarlyKey = "startSteamWhenMacWinOpens"
+
 enum CheckState: Equatable {
     case ok(String)
     case needed(String)
@@ -149,6 +151,8 @@ struct LibraryItem: Identifiable, Equatable {
                     if self.stuckGame == nil { self.stuckGame = self.library.first { $0.id == id } }
                 }
                 self.loaded = true
+                if steam == .signedIn && self.steamNotice == "Starting Steam in the background…" { self.steamNotice = nil }
+                self.startSteamEarlyIfWanted()
                 self.refreshing = false
             }
         }
@@ -332,6 +336,36 @@ struct LibraryItem: Identifiable, Equatable {
     var repairMessage: String?  // what Setup's Repair did
     var update: UpdateState = .checking
     var showingUpdate = false
+
+    /// Open a GitHub issue filled in with what helps diagnose a problem (personal details removed).
+    func reportProblem(_ game: GameProfile?) {
+        let prefixID = self.prefixID, paths = self.paths, steam = self.steam.label
+        DispatchQueue.global().async {
+            let url = problemReportURL(game: game, steam: steam, prefixID: prefixID, paths: paths)
+            DispatchQueue.main.async { NSWorkspace.shared.open(url) }
+        }
+    }
+
+    private var triedEarlySteam = false
+
+    /// With Settings → Start Steam when MacWin opens, start Windows Steam in the background once, so the
+    /// first Play doesn't wait for it. Nothing happens if Steam is already running or isn't set up.
+    func startSteamEarlyIfWanted() {
+        guard !triedEarlySteam, UserDefaults.standard.bool(forKey: startSteamEarlyKey), steamReady else { return }
+        triedEarlySteam = true
+        guard steam == .closed else { return }
+        let prefixID = self.prefixID, paths = self.paths
+        steamNotice = "Starting Steam in the background…"
+        work {
+            let w = try wrapper(prefixID: prefixID, paths: paths)
+            _ = try spawnDetached([wineBinary(w.app).path, w.steamExe.path, "-silent"],
+                                  env: steamEnv(w.app, prefix: w.prefix).dictionary, cwd: w.prefix, log: paths.logs / "steam-open.log")
+        } done: { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
+                if self.steamNotice == "Starting Steam in the background…" { self.steamNotice = nil }
+            }
+        }
+    }
 
     func checkForUpdates() {
         update = .checking

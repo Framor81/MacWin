@@ -267,6 +267,7 @@ struct GameMenu: View {
         }
         if item.installed { Button("Game Settings…") { model.settingsItem = item } }
         if !item.profile.fixes.isEmpty { Button("Fixes…") { model.fixesGame = item.profile } }
+        if item.installed { Button("Report a Problem…") { model.reportProblem(item.profile) } }
         Divider()
         Button("Stop Everything") { model.stopEverything() }
         Button("Restart Wine") { model.restartWine() }
