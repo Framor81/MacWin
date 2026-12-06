@@ -48,7 +48,7 @@ flowchart LR
 Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game needs no coding and no file editing: pick its settings in **Game Settings** and share them in one click. See [Add a game](docs/add-a-game.md).
 
 - **Private:** no accounts or telemetry. You sign in in Steam's own window, so MacWin never sees your password. It only goes online to download Sikarugir's Wine engine (GitHub) and Steam's installer (Valve) during setup, and to check for updates when you ask.
-- **Small:** a 3 MB native app. Wrappers are cloned rather than copied, so they take less disk.
+- **Small:** a native app under 4 MB. Wrappers are cloned rather than copied, so they take less disk.
 - **Clean:** ships no game files, Wine builds or proprietary DLLs.
 
 Prefer Terminal? The app includes the `macwin` command:
@@ -60,7 +60,17 @@ macwin list
 
 ## Links
 
-[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/v0.2.4.md)
+[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/README.md)
+
+## What's new in 0.2.5
+
+- Setup downloads the right Wine engine itself: no Sikarugir Creator or Homebrew
+- New **Settings** tab: Check for Updates, Repair, Restart Wine, release notes
+- MacWin updates itself from now on, keeping your settings and games
+- Navy dark mode, Library search, and Report a Problem
+- Per-game Steam overlay switch, and Steam starts early if you want
+
+[Full 0.2.5 notes](docs/releases/v0.2.5.md) · [All release notes](docs/releases/README.md)
 
 ## Legal
 
