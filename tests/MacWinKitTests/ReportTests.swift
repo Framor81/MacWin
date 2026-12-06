@@ -24,6 +24,13 @@ import Testing
         #expect(!tail.contains("fixme") && tail.hasSuffix("line 199") && tail.split(separator: "\n").count == 5)
     }
 
+    @Test func describesTheMacWithoutIdentifyingIt() {
+        let mac = macDescription(macOS: "15.7")
+        #expect(mac.contains(chipName()) && mac.contains(" GB memory") && mac.hasSuffix("macOS 15.7"))
+        #expect(mac.range(of: #"\(\w+\d+,\d+\)"#, options: .regularExpression) != nil)  // model identifier like (Mac16,12)
+        #expect(!mac.contains(Host.current().localizedName ?? "\u{0}"))  // never the computer's name
+    }
+
     @Test func gameReportUsesTheCompatibilityForm() {
         let raft = shipped("raft")
         let url = problemReportURL(game: raft, steam: "Signed in", paths: TempDir().paths, macOS: "15.7")
@@ -31,6 +38,7 @@ import Testing
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         #expect(value("template") == "compatibility.yml" && value("game") == "Raft, 648800")
         #expect(value("environment")?.contains("macOS 15.7") == true && value("versions")?.contains("MacWin \(version)") == true)
+        #expect(value("environment")?.contains("GB memory") == true)
         #expect(value("details")?.contains("starts `Raft.exe`") == true)
     }
 }

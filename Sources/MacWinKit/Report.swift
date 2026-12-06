@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Report a Problem: a GitHub issue form filled in with what helps diagnose it, with personal details
@@ -57,7 +58,7 @@ public func wrapperDescription(_ wrapper: URL?) -> String {
 public func problemReportURL(game: GameProfile?, steam: String, prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(),
                              macOS: String = macOSVersion()) -> URL {
     let wrapper = try? wrapperPath(prefixID, paths)
-    let mac = "\(chipName()), macOS \(macOS)"
+    let mac = macDescription(macOS: macOS)
     let versions = "MacWin \(version); \(wrapperDescription(wrapper)); Steam: \(steam)"
     var fields: [(String, String)]
     if let game {
@@ -83,4 +84,23 @@ public func problemReportURL(game: GameProfile?, steam: String, prefixID: String
     var components = URLComponents(string: issuesNew)!
     components.queryItems = fields.filter { !$0.1.isEmpty }.map { URLQueryItem(name: $0.0, value: $0.1) }
     return components.url!
+}
+
+/// The Mac, as a report needs it: chip, model identifier and memory. Nothing that identifies the person
+/// or the specific machine (no serial number or computer name). For example "Apple M4 (Mac16,12), 16 GB memory, macOS 15.7".
+public func macDescription(macOS: String = macOSVersion()) -> String {
+    var size = 0
+    sysctlbyname("hw.model", nil, &size, nil, 0)
+    var buffer = [CChar](repeating: 0, count: max(size, 1))
+    sysctlbyname("hw.model", &buffer, &size, nil, 0)
+    let model = String(cString: buffer)
+    var memory: UInt64 = 0
+    var length = MemoryLayout<UInt64>.size
+    sysctlbyname("hw.memsize", &memory, &length, nil, 0)
+    let parts = [
+        chipName() + (model.isEmpty ? "" : " (\(model))"),
+        memory > 0 ? "\(memory / 1_073_741_824) GB memory" : nil,
+        "macOS \(macOS)",
+    ]
+    return parts.compactMap { $0 }.joined(separator: ", ")
 }
