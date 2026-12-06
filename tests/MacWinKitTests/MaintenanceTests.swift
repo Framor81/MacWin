@@ -7,9 +7,10 @@ import Testing
     let delete: (URL) throws -> Void = { url in if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) } }
 
     /// A wrapper attached to steam-main, with a built prefix, Windows Steam and one installed game.
-    func wrapper(engine: String = testedEngineVersion) throws -> URL {
+    func wrapper(engine: String = testedEngineVersion, madeByMacWin: Bool = true) throws -> URL {
         let app = temp.mkdir("Apps/MacWin.app")
         writePlist(["CFBundleShortVersionString": "1.0"], to: app)
+        if madeByMacWin { temp.write("Apps/MacWin.app/Contents/macwin-setup", "Created by macwin setup.\n") }
         temp.write("Apps/MacWin.app/Contents/SharedSupport/wine/version", engine + "\n")
         let prefix = "Apps/MacWin.app/Contents/SharedSupport/prefix"
         for file in ["system.reg", "user.reg", "drive_c/windows/win.ini", "drive_c/Program Files (x86)/Steam/steam.exe"] { temp.write("\(prefix)/\(file)") }
@@ -58,7 +59,8 @@ import Testing
         let kept = temp.url / "Kept Games"
         let at = try uninstallMacWin(paths: temp.paths, keepGames: true, keptGames: kept, files: temp.url / "Sikarugir",
                                      wrappers: temp.url / "Apps", remove: delete, say: { _ in })
-        #expect(at == kept && (kept / "common/MECCHA CHAMELEON/game.exe").exists && (kept / "appmanifest_4704690.acf").exists)
+        #expect(at == UninstallResult(keptGames: kept, leftWrapper: nil))
+        #expect((kept / "common/MECCHA CHAMELEON/game.exe").exists && (kept / "appmanifest_4704690.acf").exists)
         #expect(!(temp.url / "Apps/MacWin.app").exists && !temp.paths.appSupport.exists)
         // A later Setup installs Steam into a new prefix and moves the kept games in.
         let prefix = temp.mkdir("New/prefix")
@@ -74,15 +76,41 @@ import Testing
         let kept = temp.url / "Kept Games"
         let at = try uninstallMacWin(paths: temp.paths, keepGames: true, keptGames: kept, files: temp.url / "Sikarugir",
                                      wrappers: temp.url / "Apps", remove: delete, say: { _ in })
-        #expect(at == kept && (kept / "common/MECCHA CHAMELEON/game.exe").exists && (kept / "appmanifest_4704690.acf").exists)
+        #expect(at.keptGames == kept && (kept / "common/MECCHA CHAMELEON/game.exe").exists && (kept / "appmanifest_4704690.acf").exists)
         #expect(!temp.paths.appSupport.exists)
+    }
+
+    @Test func uninstallLeavesAWrapperMacWinDidNotMake() throws {
+        let app = try wrapper(madeByMacWin: false)  // attached with Use Existing Wrapper…
+        let (template, engine) = testedFiles(temp.url / "Sikarugir")
+        temp.write("Sikarugir/Template/\(template.lastPathComponent)/x"); temp.write("Sikarugir/Engines/\(engine.lastPathComponent)")
+        let kept = temp.url / "Kept Games"
+        let result = try uninstallMacWin(paths: temp.paths, keepGames: false, keptGames: kept, files: temp.url / "Sikarugir",
+                                         wrappers: temp.url / "Apps", remove: delete, say: { _ in })
+        #expect(result.keptGames == nil && result.leftWrapper?.standardizedFileURL.path == app.standardizedFileURL.path)
+        // The wrapper, its Steam and games, and Sikarugir's files all stay; MacWin's own data goes.
+        #expect((sikarugirPrefixPath(app) / "drive_c/Program Files (x86)/Steam/steamapps/common/MECCHA CHAMELEON/game.exe").exists)
+        #expect(template.exists && engine.exists && !kept.exists && !temp.paths.appSupport.exists)
+    }
+
+    @Test func aWrapperOnADisconnectedDriveIsNeverReplaced() throws {
+        let away = URL(fileURLWithPath: "/Volumes/MacWin-Test-Drive-\(UUID().uuidString)/Games/MacWin.app")
+        #expect(disconnectedDrive(away) != nil && disconnectedDrive(temp.url / "MacWin.app") == nil)
+        let record = try createPrefix(defaultPrefixID, temp.paths, runnerID: "sikarugir")
+        var attached = record
+        attached.wrapperPath = away
+        try writePrefixRecord(attached)
+        #expect(throws: MacWinError.self) { try checkPrefixAvailable(defaultPrefixID, for: self.temp.url / "New.app", paths: self.temp.paths) }
+        #expect(throws: MacWinError.self) {
+            try prepareFreshSetup(paths: self.temp.paths, keepSteam: true, files: self.temp.url / "Sikarugir", remove: self.delete, say: { _ in })
+        }
     }
 
     @Test func uninstallWithoutKeepingGamesRemovesThem() throws {
         _ = try wrapper()
         let kept = temp.url / "Kept Games"
         #expect(try uninstallMacWin(paths: temp.paths, keepGames: false, keptGames: kept, files: temp.url / "Sikarugir",
-                                    wrappers: temp.url / "Apps", remove: delete, say: { _ in }) == nil)
+                                    wrappers: temp.url / "Apps", remove: delete, say: { _ in }) == UninstallResult(keptGames: nil, leftWrapper: nil))
         #expect(!kept.exists && !(temp.url / "Apps/MacWin.app").exists)
     }
 

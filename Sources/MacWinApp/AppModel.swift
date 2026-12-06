@@ -861,28 +861,42 @@ struct LibraryItem: Identifiable, Equatable {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Uninstall MacWin?"
-        alert.informativeText = """
-        This removes Windows Steam's wrapper (Wine, its graphics layers and Steam), Sikarugir's files, your Game \
-        Settings, logs, preferences and MacWin itself. Everything goes to the Trash.
-
-        Keep your Steam games and they move to "MacWin Steam Games" in your home folder; setting MacWin up again \
-        picks them back up, so you don't download them twice.
-        """
-        alert.addButton(withTitle: "Uninstall, Keep My Games")
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Uninstall and Delete Games")
         let keepGames: Bool
-        switch alert.runModal() {
-        case .alertFirstButtonReturn: keepGames = true
-        case .alertThirdButtonReturn: keepGames = false
-        default: return
+        if let custom = customWrapper(prefixID: prefixID, paths: paths) {
+            // Not MacWin's to remove: the person made or attached it, and may use it for more than MacWin.
+            alert.informativeText = """
+            This removes your Game Settings, logs, preferences and MacWin itself. Everything goes to the Trash.
+
+            Your Windows Steam wrapper, \(custom.lastPathComponent), wasn't made by MacWin, so it stays as it is, \
+            with Steam, your sign-in and your games. So do Sikarugir's files.
+            """
+            alert.addButton(withTitle: "Uninstall")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            keepGames = true
+        } else {
+            alert.informativeText = """
+            This removes Windows Steam's wrapper (Wine, its graphics layers and Steam), the Sikarugir files MacWin \
+            downloaded, your Game Settings, logs, preferences and MacWin itself. Everything goes to the Trash.
+
+            Keep your Steam games and they move to "MacWin Steam Games" in your home folder; setting MacWin up again \
+            picks them back up, so you don't download them twice.
+            """
+            alert.addButton(withTitle: "Uninstall, Keep My Games")
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Uninstall and Delete Games")
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: keepGames = true
+            case .alertThirdButtonReturn: keepGames = false
+            default: return
+            }
         }
         let prefixID = self.prefixID, paths = self.paths, app = Bundle.main.bundleURL
         closingAllGames()
         steamNotice = "Uninstalling…"
         DispatchQueue.global().async {
             do {
-                let kept = try uninstallMacWin(prefixID: prefixID, paths: paths, keepGames: keepGames, say: { line in
+                let result = try uninstallMacWin(prefixID: prefixID, paths: paths, keepGames: keepGames, say: { line in
                     DispatchQueue.main.async { self.steamNotice = line }
                 })
                 if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
@@ -890,7 +904,8 @@ struct LibraryItem: Identifiable, Equatable {
                 DispatchQueue.main.async {
                     let done = NSAlert()
                     done.messageText = "MacWin is uninstalled"
-                    done.informativeText = (kept.map { "Your Steam games are in \(tildePaths($0.path)). " } ?? "")
+                    done.informativeText = (result.leftWrapper.map { "Your Windows Steam wrapper stays at \(tildePaths($0.path)). " } ?? "")
+                        + (result.keptGames.map { "Your Steam games are in \(tildePaths($0.path)). " } ?? "")
                         + "Everything else is in the Trash until you empty it."
                     done.runModal()
                     NSApp.terminate(nil)

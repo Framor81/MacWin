@@ -193,12 +193,30 @@ public func installSteam(app: URL, installer: URL, log: URL) throws -> String {
     return result
 }
 
+/// The drive a path is on, when it's an external one (under /Volumes) that isn't connected right now.
+public func disconnectedDrive(_ url: URL) -> String? {
+    let parts = url.standardizedFileURL.pathComponents  // "/", "Volumes", "<drive>", …
+    guard parts.count > 2, parts[1] == "Volumes", !URL(fileURLWithPath: "/Volumes/\(parts[2])").exists else { return nil }
+    return parts[2]
+}
+
+/// A wrapper on a disconnected drive isn't gone, just out of reach: refuse to replace it, so Setup and Fresh
+/// Setup never build an empty Windows Steam over someone's real one.
+func requireConnected(_ wrapper: URL) throws {
+    if let drive = disconnectedDrive(wrapper) {
+        throw MacWinError("Your Windows Steam is on the drive \"\(drive)\", which isn't connected (\(wrapper.path)). "
+            + "Connect it, then try again.")
+    }
+}
+
 /// Setup builds `app` for this prefix. Refuse if the prefix already belongs to another wrapper that still exists.
 /// A wrapper that's gone (Fresh Setup moved it to the Trash, or someone deleted it) doesn't count: Setup
 /// replaces the stale record, and puts back the Windows Steam install Fresh Setup set aside.
 func checkPrefixAvailable(_ prefixID: String, for app: URL, paths: AppPaths) throws {
     guard let record = try readPrefixRecord(prefixPath(prefixID, paths)), let existing = record.wrapperPath,
-          existing.standardizedFileURL.path != app.standardizedFileURL.path, existing.exists else { return }
+          existing.standardizedFileURL.path != app.standardizedFileURL.path else { return }
+    try requireConnected(existing)
+    guard existing.exists else { return }
     if findWindowsSteam(sikarugirPrefixPath(existing)) != nil {
         throw MacWinError("Already set up: prefix '\(prefixID)' uses \(existing.path), which has Windows Steam. "
             + "Launch games with `macwin launch run <game>`. To make a second wrapper, pass --name and --prefix.")

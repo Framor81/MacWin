@@ -107,6 +107,7 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
                               files: URL = sikarugirFiles, remove: (URL) throws -> Void = moveToTrash,
                               say: (String) -> Void = { print($0) }) throws -> String {
     let wrapper = try readPrefixRecord(prefixPath(prefixID, paths))?.wrapperPath
+    if let wrapper { try requireConnected(wrapper) }
     say("Stopping Steam and Wine…")
     _ = try? stopPrefix(prefixID, paths: paths, wait: 2)
     if let wrapper, wrapper.exists {
@@ -209,18 +210,36 @@ public func macwinPlaces(prefixID: String = defaultPrefixID, paths: AppPaths = A
     return places.filter { $0.url.exists }
 }
 
+/// What Uninstall did with the things it doesn't simply trash.
+public struct UninstallResult: Equatable {
+    /// Where kept Steam games went (~/MacWin Steam Games), if any were moved.
+    public let keptGames: URL?
+    /// A wrapper MacWin didn't make (attached with Use Existing Wrapper…). It stays, with its Steam and games.
+    public let leftWrapper: URL?
+}
+
+/// The Windows Steam wrapper MacWin uses, if MacWin's Setup didn't make it. Uninstall leaves such a wrapper,
+/// and Sikarugir's files, alone: they're the person's own.
+public func customWrapper(prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths()) -> URL? {
+    guard let wrapper = try? wrapperPath(prefixID, paths), wrapper.exists, !madeBySetup(wrapper) else { return nil }
+    return wrapper
+}
+
 /// Remove MacWin's files. With keepGames, Steam's games and their install records move to ~/MacWin Steam Games
-/// first. Everything else goes to the Trash. (The app removes itself afterwards.) Returns where games went.
+/// first. Everything else goes to the Trash. (The app removes itself afterwards.) A wrapper MacWin didn't make
+/// stays where it is, games and all, and so do Sikarugir's files.
 @discardableResult
 public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(), keepGames: Bool,
                             keptGames: URL = keptGamesFolder(), files: URL = sikarugirFiles, wrappers: URL = wrappersDir,
-                            remove: (URL) throws -> Void = moveToTrash, say: (String) -> Void = { print($0) }) throws -> URL? {
+                            remove: (URL) throws -> Void = moveToTrash, say: (String) -> Void = { print($0) }) throws -> UninstallResult {
     let wrapper = try? wrapperPath(prefixID, paths)
+    let custom = customWrapper(prefixID: prefixID, paths: paths)
     say("Stopping Steam and Wine…")
     _ = try? stopPrefix(prefixID, paths: paths, wait: 2)
     var keptAt: URL?
-    // Games live in the wrapper's Steam, or in the Steam install Fresh Setup set aside if it didn't finish.
-    let steams = [wrapper.map(sikarugirPrefixPath), keptWindowsSteam(paths)].compactMap { $0 }
+    // Games live in MacWin's wrapper's Steam, or in the Steam install a stopped Fresh Setup set aside.
+    let ownWrapper = custom == nil ? wrapper : nil
+    let steams = [ownWrapper.map(sikarugirPrefixPath), keptWindowsSteam(paths)].compactMap { $0 }
         .compactMap { findWindowsSteam($0)?.deletingLastPathComponent() }
     if keepGames, !steams.isEmpty {
         say("Moving your Steam games to \(keptGames.lastPathComponent)…")
@@ -228,10 +247,10 @@ public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths 
         keptAt = keptGames
     }
     say("Moving MacWin's files to the Trash…")
-    if let wrapper { try remove(wrapper) }
-    try removeTestedFiles(files, remove: remove)
+    if let ownWrapper { try remove(ownWrapper) }
+    if custom == nil { try removeTestedFiles(files, remove: remove) }
     try remove(paths.appSupport)
     try remove(paths.logs)
     removeIfEmpty(wrappers, remove: remove)  // ~/Applications/Sikarugir, if MacWin's wrapper was all it held
-    return keptAt
+    return UninstallResult(keptGames: keptAt, leftWrapper: custom)
 }
