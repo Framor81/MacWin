@@ -94,6 +94,19 @@ import Testing
         #expect(result.blockers.first?.contains("d3dmetal graphics layer is missing") == true)
     }
 
+    @Test func repairUsesALocalTemplateWithoutDownloading() throws {
+        let temp = TempDir()
+        let app = try wrapper(temp)
+        let files = temp.url / "Sikarugir"  // the test wrapper has D3DMetal only
+        for renderer in ["d3dmetal", "dxmt", "dxvk"] { temp.write("Sikarugir/Template/Template-1.0.11.app/Contents/Frameworks/renderer/\(renderer)/wine/lib") }
+        temp.write("Sikarugir/Engines/WS12WineSikarugir10.0_6.tar.xz")
+        var said: [String] = []
+        let result = try repairRenderersDownloadingIfNeeded(app, files: files) { said.append($0) }
+        #expect(result.repaired == ["dxmt", "dxvk"] && result.stillMissing.isEmpty && said.isEmpty)  // nothing downloaded
+        let again = try repairRenderersDownloadingIfNeeded(app, files: files) { said.append($0) }
+        #expect(again.repaired.isEmpty && again.stillMissing.isEmpty)
+    }
+
     @Test func repairsAMissingRendererFromATemplate() throws {
         let temp = TempDir()
         let app = try wrapper(temp)

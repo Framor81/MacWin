@@ -135,7 +135,9 @@ struct LibraryItem: Identifiable, Equatable {
                 for item in library { if let dir = item.installDir, let found = pids[dir] { running[item.id] = found } }
             }
             DispatchQueue.main.async {
-                self.sikarugir = files || ready ? .ok("Template and Wine engine ready")
+                // Once Steam is set up, missing or too-old Sikarugir files only matter for repairs, so say so.
+                self.sikarugir = files ? .ok("Template and Wine engine ready")
+                    : ready ? .needed("Sikarugir's files are missing or too old for D3DMetal. Download fetches the tested ones; Settings → Repair does too.")
                     : .needed("The free Wine engine MacWin builds on, about 250 MB from Sikarugir's official GitHub.")
                 self.steamReady = ready
                 self.steamInstalled = ready ? .ok("Installed in \(prefix?.path.pathComponents.dropLast(3).last ?? "your wrapper")")
@@ -333,7 +335,8 @@ struct LibraryItem: Identifiable, Equatable {
 
     var installingSikarugir: String?  // progress while MacWin downloads Sikarugir's template and engine
     var installingRosetta = false
-    var repairMessage: String?  // what Setup's Repair did
+    var repairMessage: String?  // what Settings' Repair did, or is doing
+    var repairing = false
     var update: UpdateState = .checking
     var showingUpdate = false
 
@@ -409,23 +412,27 @@ struct LibraryItem: Identifiable, Equatable {
 
     /// Restore any graphics layer (D3DMetal, DXMT, DXVK) missing from the wrapper.
     func repairWrapper() {
+        repairing = true
         repairMessage = "Checking your wrapper…"
         let prefixID = self.prefixID, paths = self.paths
         var message = ""
         work {
             let app = try wrapper(prefixID: prefixID, paths: paths).app
-            let (repaired, missing) = repairRenderers(app)
+            let (repaired, missing) = try repairRenderersDownloadingIfNeeded(app) { line in
+                DispatchQueue.main.async { self.repairMessage = line }
+            }
             let names = ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"]
             func list(_ ids: [String]) -> String { ids.map { names[$0] ?? $0 }.joined(separator: ", ") }
             if !missing.isEmpty {
-                message = "Couldn't restore \(list(missing)): no Sikarugir template on this Mac has it. Click Download above, then Repair again."
+                message = "Couldn't restore \(list(missing)), even with a fresh download. Please use Report a Problem below so we can look."
             } else if !repaired.isEmpty {
                 message = "Restored \(list(repaired)). Your games can use \(repaired.count == 1 ? "it" : "them") now."
             } else {
                 message = "Everything's in place: D3DMetal, DXMT and DXVK are installed."
             }
         } done: { ok in
-            if ok { self.repairMessage = message } else { self.repairMessage = nil }
+            self.repairing = false
+            self.repairMessage = ok ? message : nil
         }
     }
 

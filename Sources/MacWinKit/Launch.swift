@@ -51,7 +51,7 @@ public struct DryRun {
     public var ready: Bool { blockers.isEmpty && command != nil }
 }
 
-func wrapperPath(_ prefixID: String, _ paths: AppPaths) throws -> URL? {
+public func wrapperPath(_ prefixID: String, _ paths: AppPaths) throws -> URL? {
     try readPrefixRecord(prefixPath(prefixID, paths))?.wrapperPath
 }
 
@@ -145,8 +145,8 @@ public func buildDryRun(_ profile: GameProfile, prefixID: String = defaultPrefix
         if runner.id != "sikarugir" || wrapper == nil {
             blockers.append("Renderer '\(renderer)' requires a Sikarugir wrapper.")
         } else if !rendererPath(wrapper!, renderer).exists {
-            blockers.append("The \(renderer) graphics layer is missing from your wrapper, and no Sikarugir template on this Mac has it. "
-                + "Open Setup and click Download, then click Play again.")
+            blockers.append("The \(renderer) graphics layer is missing from your wrapper. "
+                + "Open Settings and click Repair (it downloads what's needed), then click Play again.")
         }
     }
     if !blockers.isEmpty { return result(nil, blockers) }
@@ -251,6 +251,17 @@ public func repairRenderers(_ wrapper: URL, files: URL = sikarugirFiles) -> (rep
         if repairRenderer(wrapper, renderer, files: files) { repaired.append(renderer) } else { stillMissing.append(renderer) }
     }
     return (repaired, stillMissing)
+}
+
+/// Repair, downloading Sikarugir's tested template first if no template on this Mac has what's missing.
+/// (Templates older than 1.0.3, or ones laid out differently, have no D3DMetal for MacWin to copy.)
+public func repairRenderersDownloadingIfNeeded(_ wrapper: URL, files: URL = sikarugirFiles,
+                                               say: @escaping (String) -> Void = { print($0) }) throws -> (repaired: [String], stillMissing: [String]) {
+    let first = repairRenderers(wrapper, files: files)
+    guard !first.stillMissing.isEmpty, !missingSikarugirFiles(files).isEmpty else { return first }
+    try downloadSikarugirFiles(into: files, say: say)
+    let second = repairRenderers(wrapper, files: files)
+    return (first.repaired + second.repaired, second.stillMissing)
 }
 
 public func launchProfile(_ profile: GameProfile, prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(),

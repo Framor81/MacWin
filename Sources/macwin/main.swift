@@ -20,6 +20,7 @@ usage: macwin <command> [options]
                                          Plan, apply or undo a game's fixes.
   prefix attach-sikarugir [ID] [--wrapper APP] | status [ID] | list | create [ID] [--runner R]
   steam apps [ID]                        Show which supported games are installed.
+  repair [--prefix ID]                   Restore missing graphics layers (D3DMetal, DXMT, DXVK), downloading if needed.
   report [GAME]                          Print a GitHub issue link filled in for a problem (personal details removed).
   profile GAME                           Print a game's profile as JSON.
   profile check FILE                     Check a profile you wrote and explain any mistake.
@@ -151,6 +152,12 @@ func command(_ argv: [String]) throws {
     case ("sikarugir", "install"):
         let a = try args(["--to"])
         try downloadSikarugirFiles(into: a.options["--to"].map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) } ?? sikarugirFiles)
+    case ("repair", _):
+        let prefixID = try args(["--prefix"]).prefix
+        guard let wrapper = try wrapperPath(prefixID, AppPaths()) else { throw MacWinError("No Sikarugir wrapper is attached to '\(prefixID)'. Run `macwin setup` first.") }
+        let (repaired, missing) = try repairRenderersDownloadingIfNeeded(wrapper)
+        print(missing.isEmpty ? (repaired.isEmpty ? "All graphics layers are in place." : "Restored: \(repaired.joined(separator: ", ")).")
+              : "Still missing: \(missing.joined(separator: ", ")). Please report it: macwin report")
     case ("report", _):
         let game = try (argv.count > 1 ? argv[1] : nil).map { id in
             guard let profile = loadProfiles().first(where: { $0.id == id }) else { throw UsageError("unknown game: \(id)") }

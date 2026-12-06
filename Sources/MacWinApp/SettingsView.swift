@@ -46,7 +46,7 @@ struct SettingsView: View {
                     Row(title: "Repair graphics layers",
                         detail: model.repairMessage ?? "A game says a graphics layer is missing? Restores D3DMetal, DXMT and DXVK in your wrapper.") {
                         Button("Repair") { model.repairWrapper() }
-                            .disabled(!model.steamReady || model.repairMessage == "Checking your wrapper…")
+                            .disabled(!model.steamReady || model.repairing)
                     }
                     Divider()
                     Row(title: "Restart Wine", detail: model.steamNotice ?? "A game won't start or Steam's window won't open? Quits Steam and every game, then opens Steam again.") {
