@@ -144,8 +144,17 @@ struct Hero: View {
                                 .symbolEffect(.pulse)
                         } else if let status = model.status[item.id] {
                             Text(status).font(.callout).foregroundStyle(.white.opacity(0.85))
-                        } else if model.launching[item.id] != nil {
-                            Text("Steam is starting the game. It opens in its own window.").font(.callout).foregroundStyle(.white.opacity(0.85))
+                        } else if let started = model.launching[item.id] {
+                            TimelineView(.periodic(from: .now, by: 5)) { context in
+                                if context.date.timeIntervalSince(started) > 40 {
+                                    Button { model.restartWine() } label: {
+                                        Text("Still not starting? **Restart Wine**").font(.callout).foregroundStyle(.white.opacity(0.85))
+                                    }
+                                    .buttonStyle(.plain)
+                                } else {
+                                    Text("Starting the game. It opens in its own window.").font(.callout).foregroundStyle(.white.opacity(0.85))
+                                }
+                            }
                         } else if let note = item.profile.notes.first {
                             Text(note).font(.callout).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
                         } else if !item.tested {
@@ -221,6 +230,7 @@ struct GameMenu: View {
         if !item.profile.fixes.isEmpty { Button("Fixes…") { model.fixesGame = item.profile } }
         Divider()
         Button("Stop Everything") { model.stopEverything() }
+        Button("Restart Wine") { model.restartWine() }
     }
 }
 

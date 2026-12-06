@@ -96,6 +96,7 @@ struct LibraryItem: Identifiable, Equatable {
     var settingsItem: LibraryItem?  // the game whose Game Settings sheet is open
     var addingGame = false  // the Add a Game sheet is open
     var steamNotice: String?  // shown under Steam's status while MacWin fixes something
+    var stuckGame: LibraryItem?  // a game that was started but never appeared; offers Restart Wine
 
     private var refreshing = false
     private var timer: Timer?
@@ -155,7 +156,8 @@ struct LibraryItem: Identifiable, Equatable {
                 for id in running.keys { self.launching[id] = nil; self.status[id] = nil }
                 for (id, started) in self.launching where Date().timeIntervalSince(started) > 120 {
                     self.launching[id] = nil
-                    self.status[id] = "The game didn't appear. Check Steam for a message, or Help → Show Logs."
+                    self.status[id] = "It didn't start. Restart Wine (Steam menu), then click Play again."
+                    if self.stuckGame == nil { self.stuckGame = self.library.first { $0.id == id } }
                 }
                 self.loaded = true
                 self.refreshing = false
@@ -210,7 +212,15 @@ struct LibraryItem: Identifiable, Equatable {
         status[game.id] = steam == .signedIn ? nil : "Opening Steam. Sign in there to continue…"
         if steam != .signedIn { bringSteamForward(after: 4) }
         let prefixID = self.prefixID, paths = self.paths
+        let otherGameRunning = !running.isEmpty
         work {
+            // Steam can keep running after its window process dies. Games then fail to start, or misbehave
+            // (its overlay still hooks the mouse). With no game running, restart Steam before playing.
+            let prefix = try wrapper(prefixID: prefixID, paths: paths).prefix
+            if !otherGameRunning && steamRunning(prefix) && !steamUIRunning() {
+                DispatchQueue.main.async { self.status[game.id] = "Steam stopped responding. Restarting it first…" }
+                _ = try stopPrefix(prefixID, paths: paths, wait: 2)
+            }
             try signIn(prefixID: prefixID, paths: paths, timeout: 600)
             DispatchQueue.main.async { self.status[game.id] = nil }
             let result = try launchProfile(game, prefixID: prefixID, paths: paths, say: { _ in })
@@ -279,6 +289,33 @@ struct LibraryItem: Identifiable, Equatable {
             for running in NSWorkspace.shared.runningApplications where running.executableURL?.path.hasPrefix(wine) == true {
                 running.activate()
             }
+        }
+    }
+
+    /// Stop every Wine process (Steam and games) and start Steam again. This clears the stuck state that
+    /// sometimes keeps games from starting, for example after a game closed badly.
+    func restartWine() {
+        let names = library.filter { running[$0.id] != nil }.map(\.profile.name)
+        if !names.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "Restart Wine?"
+            alert.informativeText = "This quits \(names.joined(separator: " and ")). Save your game first."
+            alert.addButton(withTitle: "Restart Wine")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        let prefixID = self.prefixID, paths = self.paths
+        steamNotice = "Restarting Wine…"
+        launching = [:]
+        status = [:]
+        work {
+            let result = try stopPrefix(prefixID, paths: paths, wait: 2)
+            if !result.stubborn.isEmpty { throw MacWinError("Some Wine processes wouldn't quit. Restart your Mac, then try again.") }
+            DispatchQueue.main.async { self.steamNotice = "Starting Steam…" }
+            try signIn(prefixID: prefixID, paths: paths, timeout: 300)
+        } done: { ok in
+            self.steamNotice = ok ? "Wine restarted. Ready to play." : nil
+            if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.steamNotice == "Wine restarted. Ready to play." { self.steamNotice = nil } } }
         }
     }
 

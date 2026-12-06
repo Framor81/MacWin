@@ -35,6 +35,8 @@ struct MacWinApp: App {
             CommandMenu("Steam") {
                 Button("Open Windows Steam") { model.openSteamWindow() }.disabled(!model.steamReady)
                 Button("Stop Everything") { model.stopEverything() }.keyboardShortcut(".", modifiers: .command)
+                Button("Restart Wine") { model.restartWine() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                    .disabled(!model.steamReady)
                 Divider()
                 Button("Use Existing Wrapper…") { model.useExistingWrapper() }
             }
@@ -75,6 +77,13 @@ struct RootView: View {
             Button("Show Logs") { model.showLogs(); model.error = nil }
         } message: {
             Text(model.error ?? "")
+        }
+        .alert("\(model.stuckGame?.profile.name ?? "The game") didn't start",
+               isPresented: Binding(get: { model.stuckGame != nil }, set: { if !$0 { model.stuckGame = nil } })) {
+            Button("Restart Wine") { model.stuckGame = nil; model.restartWine() }
+            Button("Not Now", role: .cancel) { model.stuckGame = nil }
+        } message: {
+            Text("Wine can get stuck, for example after a game closes badly. Restarting it quits Steam and any games, then opens Steam again. Then click Play.")
         }
         .sheet(isPresented: Binding(get: { model.addingGame }, set: { model.addingGame = $0 })) {
             AddGameSheet(model: model)

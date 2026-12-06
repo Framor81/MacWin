@@ -52,7 +52,9 @@ PLIST
 
 # Ad-hoc signature: Apple Silicon requires one. Not notarized, so macOS asks once (Open Anyway).
 codesign --force --sign - "$app/Contents/Helpers/macwin"
-codesign --force --sign - "$app"
+# Ad-hoc signatures identify an app by the hash of this exact build, so macOS would forget the
+# microphone permission after every update. Pin the app's identity to its bundle ID instead.
+codesign --force --sign - -r='designated => identifier "io.github.framor81.macwin"' "$app"
 
 zip="$out/MacWin-$version.zip"
 rm -f "$zip"
