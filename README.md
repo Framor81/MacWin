@@ -34,6 +34,8 @@ Tested on an Apple M4 Mac. Every other game in your Windows Steam library shows 
 3. In **Setup**, click **Install Rosetta** (if asked) and **Download** next to Sikarugir; MacWin gets the right Wine engine from Sikarugir's official GitHub, nothing to pick yourself. Then click **Set Up**. About a minute later Windows Steam opens; it updates itself, then asks you to sign in.
 4. Install your games in Windows Steam and click **Play** in MacWin's **Library**.
 
+To update later, choose **MacWin → Check for Updates…**. MacWin installs the new version itself; your settings, games and Windows Steam stay as they are.
+
 Needs an Apple Silicon Mac with macOS 14 or later. More detail and troubleshooting: [setup guide](docs/isaac-setup.md).
 
 ## How it works

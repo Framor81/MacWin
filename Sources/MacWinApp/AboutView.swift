@@ -3,6 +3,7 @@ import MacWinKit
 import SwiftUI
 
 struct AboutView: View {
+    let model: AppModel
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -12,6 +13,7 @@ struct AboutView: View {
                         Text("MacWin").font(.largeTitle.weight(.bold))
                         Text("Version \(MacWinKit.version) · Play the Windows Steam games you own on Apple Silicon.")
                             .foregroundStyle(.secondary)
+                        Button("Check for Updates…") { model.checkForUpdates() }.controlSize(.small).padding(.top, 4)
                     }
                 }
 

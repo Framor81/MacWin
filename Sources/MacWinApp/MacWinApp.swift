@@ -22,6 +22,9 @@ struct MacWinApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { model.checkForUpdates() }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Add a Game…") { model.addingGame = true }
                     .keyboardShortcut("n", modifiers: .command)
@@ -68,7 +71,7 @@ struct RootView: View {
             switch page ?? .library {
             case .library: LibraryView(model: model, goToSetup: { page = .setup })
             case .setup: SetupView(model: model)
-            case .about: AboutView()
+            case .about: AboutView(model: model)
             }
         }
         .onChange(of: model.loaded) { if !model.steamReady { page = .setup } }
@@ -84,6 +87,9 @@ struct RootView: View {
             Button("Not Now", role: .cancel) { model.stuckGame = nil }
         } message: {
             Text("Wine can get stuck, for example after a game closes badly. Restarting it quits Steam and any games, then opens Steam again. Then click Play.")
+        }
+        .sheet(isPresented: Binding(get: { model.showingUpdate }, set: { model.showingUpdate = $0 })) {
+            UpdateSheet(model: model)
         }
         .sheet(isPresented: Binding(get: { model.addingGame }, set: { model.addingGame = $0 })) {
             AddGameSheet(model: model)

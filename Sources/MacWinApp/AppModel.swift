@@ -329,6 +329,48 @@ struct LibraryItem: Identifiable, Equatable {
     var installingSikarugir: String?  // progress while MacWin downloads Sikarugir's template and engine
     var installingRosetta = false
     var repairMessage: String?  // what Setup's Repair did
+    var update: UpdateState = .checking
+    var showingUpdate = false
+
+    func checkForUpdates() {
+        update = .checking
+        showingUpdate = true
+        DispatchQueue.global().async {
+            let state: UpdateState
+            do {
+                let release = try latestAppRelease()
+                state = isNewer(release.version, than: MacWinKit.version) ? .available(release) : .upToDate
+            } catch { state = .failed("\(error)") }
+            DispatchQueue.main.async { self.update = state }
+        }
+    }
+
+    /// Download the release, check it, swap it in for this copy of MacWin, and start the new one.
+    func installUpdate(_ release: AppRelease) {
+        update = .installing("Downloading MacWin \(release.version)…")
+        let current = Bundle.main.bundleURL
+        DispatchQueue.global().async {
+            do {
+                let app = try downloadUpdate(release) { written in
+                    DispatchQueue.main.async { self.update = .installing("Downloading… \(written / 1_000) of \(release.size / 1_000) KB") }
+                }
+                DispatchQueue.main.async { self.update = .installing("Installing…") }
+                try MacWinKit.installUpdate(app, replacing: current)
+                // Open the new copy once this one has quit.
+                let pid = ProcessInfo.processInfo.processIdentifier
+                _ = try spawnDetached(["/bin/sh", "-c", "while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$0\"", current.path],
+                                      env: [:], cwd: URL(fileURLWithPath: "/"), log: URL(fileURLWithPath: "/dev/null"))
+                // macOS won't quit while a sheet is open, so close it first; exit if quitting is still refused.
+                DispatchQueue.main.async {
+                    self.showingUpdate = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { NSApp.terminate(nil) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { exit(0) }
+                }
+            } catch {
+                DispatchQueue.main.async { self.update = .failed("\(error)") }
+            }
+        }
+    }
 
     /// Restore any graphics layer (D3DMetal, DXMT, DXVK) missing from the wrapper.
     func repairWrapper() {
