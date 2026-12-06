@@ -127,6 +127,20 @@ import Testing
         #expect(undoRetiredFixes(meccha, paths: paths).isEmpty)
     }
 
+    @Test func savedGameSettingsStillGetRetiredFixesUndone() throws {
+        // Game Settings saved before the DXMT fix was retired: a copy of MECCHA's fixes without "retired".
+        var draft = ProfileDraft(meccha)
+        draft.arguments = "-d3d12 -windowed"
+        let old = draft.profileJSON().dumps(sortKeys: false).replacingOccurrences(of: "\"retired\": true", with: "\"retired\": false")
+        let user = temp.mkdir("user")
+        try writeText(old, to: user / "meccha-chameleon.json")
+        #expect(try loadProfileFile(user / "meccha-chameleon.json").fixes[1]["retired"]?.truthy == false)
+
+        let loaded = loadAllProfiles(builtIn: shippedProfiles, user: user).profiles.first { $0.id == "meccha-chameleon" }!
+        #expect(loaded.launchArguments == ["-d3d12", "-windowed"])  // their settings still win
+        #expect(loaded.fixes[1]["retired"]?.truthy == true)          // but the retired fix stays retired
+    }
+
     @Test func d3dmetalNeedsItsDirectX12Files() throws {
         let app = temp.url / "W.app"
         temp.renderers("W.app", ["d3dmetal"])

@@ -34,6 +34,18 @@ public struct GameProfile {
     /// Metal's performance overlay (frame rate and frame time) in the game's corner.
     public var fpsOverlay: Bool { env["MTL_HUD_ENABLED"] == "1" }
 
+    /// Your own settings for a game carry a copy of its fixes from when you saved them. A fix MacWin has since
+    /// retired is taken from the built-in profile, so it's still never applied and still gets undone.
+    func keepingRetiredFixes(of builtIn: GameProfile) -> GameProfile {
+        let retired = Dictionary(builtIn.fixes.filter { $0["retired"]?.truthy ?? false }.compactMap { fix in fix["id"]?.string.map { ($0, fix) } },
+                                 uniquingKeysWith: { first, _ in first })
+        guard !retired.isEmpty else { return self }
+        let merged = fixes.map { fix in fix["id"]?.string.flatMap { retired[$0] } ?? fix }
+        return GameProfile(id: id, name: name, steamAppIDs: steamAppIDs, nativeMacOS: nativeMacOS,
+                           listedWindowsRequirement: listedWindowsRequirement, preferredBackend: preferredBackend,
+                           graphics: graphics, riskNotes: riskNotes, status: status, launch: launch, fixes: merged)
+    }
+
     /// The same game started with another graphics layer, for trying one without saving it.
     public func with(renderer: String?) -> GameProfile {
         var pairs = launch?.objectPairs ?? []
@@ -125,7 +137,7 @@ public func loadAllProfiles(builtIn: URL = profileDir(), user: URL? = userProfil
         for name in names {
             do {
                 let profile = try loadProfileFile(dir / name)
-                byID[profile.id] = profile
+                byID[profile.id] = byID[profile.id].map { profile.keepingRetiredFixes(of: $0) } ?? profile
             } catch {
                 problems.append(ProfileProblem(file: name, message: "\(error)".replacingOccurrences(of: (dir / name).path + ": ", with: "")))
             }

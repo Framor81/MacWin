@@ -29,9 +29,16 @@ import Testing
 
     @Test func freshSetupKeepsSteamAndPutsItBack() throws {
         let app = try wrapper()
-        temp.write("Sikarugir/Template/Template-1.0.2.app/x"); temp.write("Sikarugir/Engines/old.tar.xz")
+        let (template, engine) = testedFiles(temp.url / "Sikarugir")
+        temp.write("Sikarugir/Template/\(template.lastPathComponent)/x"); temp.write("Sikarugir/Engines/\(engine.lastPathComponent)")
+        temp.write("Sikarugir/Template/Template-1.0.2.app/x")  // someone's own Sikarugir template
         let name = try prepareFreshSetup(paths: temp.paths, keepSteam: true, files: temp.url / "Sikarugir", remove: delete, say: { _ in })
-        #expect(name == "MacWin" && !app.exists && !(temp.url / "Sikarugir/Template").exists)
+        #expect(name == "MacWin" && !app.exists)
+        // Only MacWin's tested copies go; Sikarugir's other files stay, and an emptied folder goes too.
+        #expect(!template.exists && !engine.exists && !(temp.url / "Sikarugir/Engines").exists)
+        #expect((temp.url / "Sikarugir/Template/Template-1.0.2.app/x").exists)
+        // The record still names the wrapper that's now in the Trash. Setup must not refuse because of it.
+        try checkPrefixAvailable(defaultPrefixID, for: temp.url / "Elsewhere/MacWin Steam.app", paths: temp.paths)
         let kept = keptWindowsSteam(temp.paths)
         #expect((kept / "drive_c/Program Files (x86)/Steam/steamapps/common/MECCHA CHAMELEON/game.exe").exists)
         // Setup builds a new wrapper with an empty prefix, then puts Steam back.
@@ -58,6 +65,17 @@ import Testing
         temp.write("New/prefix/drive_c/Program Files (x86)/Steam/steam.exe")
         #expect(try restoreKeptGames(into: prefix, from: kept) == 1)
         #expect((prefix / "drive_c/Program Files (x86)/Steam/steamapps/common/MECCHA CHAMELEON/game.exe").exists && !kept.exists)
+    }
+
+    @Test func uninstallKeepsGamesThatAStoppedFreshSetupSetAside() throws {
+        _ = try wrapper()
+        // Fresh Setup set Steam aside and moved the wrapper to the Trash, then stopped (no internet, say).
+        _ = try prepareFreshSetup(paths: temp.paths, keepSteam: true, files: temp.url / "Sikarugir", remove: delete, say: { _ in })
+        let kept = temp.url / "Kept Games"
+        let at = try uninstallMacWin(paths: temp.paths, keepGames: true, keptGames: kept, files: temp.url / "Sikarugir",
+                                     wrappers: temp.url / "Apps", remove: delete, say: { _ in })
+        #expect(at == kept && (kept / "common/MECCHA CHAMELEON/game.exe").exists && (kept / "appmanifest_4704690.acf").exists)
+        #expect(!temp.paths.appSupport.exists)
     }
 
     @Test func uninstallWithoutKeepingGamesRemovesThem() throws {

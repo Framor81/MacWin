@@ -50,6 +50,24 @@ public func downloadSikarugirFiles(into root: URL = sikarugirFiles, say: @escapi
     say("Sikarugir is ready.")
 }
 
+/// Where MacWin's tested files sit in Sikarugir's folder. Other templates and engines there are Sikarugir's
+/// or the person's own, and MacWin leaves them alone.
+public func testedFiles(_ root: URL = sikarugirFiles) -> (template: URL, engine: URL) {
+    (root / "Template" / (testedTemplate.name + ".app"), root / "Engines" / testedEngine.url.lastPathComponent)
+}
+
+/// Download the tested template and engine if they aren't there, even when other versions are.
+public func downloadTestedSikarugirFiles(into root: URL = sikarugirFiles, say: @escaping (String) -> Void = { print($0) }) throws {
+    let (template, engine) = testedFiles(root)
+    let needed = [template.exists ? nil : testedTemplate, engine.exists ? nil : testedEngine].compactMap { $0 }
+    let total = needed.reduce(Int64(0)) { $0 + $1.size }
+    var before: Int64 = 0
+    for file in needed {
+        try fetchSikarugirFile(file, into: root) { written in say("Downloading Sikarugir… \(megabytes(before + written)) of \(megabytes(total))") }
+        before += file.size
+    }
+}
+
 /// The tested Wine engine's archive, downloading it if it isn't in Sikarugir's Engines folder yet.
 public func testedEngineArchive(_ root: URL = sikarugirFiles, say: @escaping (String) -> Void = { print($0) }) throws -> URL {
     let archive = root / "Engines" / testedEngine.url.lastPathComponent

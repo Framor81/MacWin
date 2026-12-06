@@ -193,6 +193,19 @@ public func installSteam(app: URL, installer: URL, log: URL) throws -> String {
     return result
 }
 
+/// Setup builds `app` for this prefix. Refuse if the prefix already belongs to another wrapper that still exists.
+/// A wrapper that's gone (Fresh Setup moved it to the Trash, or someone deleted it) doesn't count: Setup
+/// replaces the stale record, and puts back the Windows Steam install Fresh Setup set aside.
+func checkPrefixAvailable(_ prefixID: String, for app: URL, paths: AppPaths) throws {
+    guard let record = try readPrefixRecord(prefixPath(prefixID, paths)), let existing = record.wrapperPath,
+          existing.standardizedFileURL.path != app.standardizedFileURL.path, existing.exists else { return }
+    if findWindowsSteam(sikarugirPrefixPath(existing)) != nil {
+        throw MacWinError("Already set up: prefix '\(prefixID)' uses \(existing.path), which has Windows Steam. "
+            + "Launch games with `macwin launch run <game>`. To make a second wrapper, pass --name and --prefix.")
+    }
+    throw MacWinError("Prefix '\(prefixID)' already uses \(existing.path). Pass another --prefix.")
+}
+
 public func runSetup(name: String, prefixID: String, paths: AppPaths = AppPaths(), files: URL = sikarugirFiles,
                      wrappers: URL = wrappersDir, signInTimeout: TimeInterval = 900,
                      report: (SetupEvent) -> Void) throws -> String {
@@ -201,14 +214,7 @@ public func runSetup(name: String, prefixID: String, paths: AppPaths = AppPaths(
     let logs = paths.logs / "setup"
     try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
 
-    if let record = try readPrefixRecord(prefixPath(prefixID, paths)), let existing = record.wrapperPath,
-       existing.standardizedFileURL.path != app.standardizedFileURL.path {
-        if findWindowsSteam(sikarugirPrefixPath(existing)) != nil {
-            throw MacWinError("Already set up: prefix '\(prefixID)' uses \(existing.path), which has Windows Steam. "
-                + "Launch games with `macwin launch run <game>`. To make a second wrapper, pass --name and --prefix.")
-        }
-        throw MacWinError("Prefix '\(prefixID)' already uses \(existing.path). Pass another --prefix.")
-    }
+    try checkPrefixAvailable(prefixID, for: app, paths: paths)
     report(.step(1, "Sikarugir files"))
     let (template, engine) = try findSikarugirFiles(files)
     report(.result("\(template.lastPathComponent), \(engine.lastPathComponent)"))

@@ -123,10 +123,19 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
         say("Moving the old wrapper to the Trash…")
         try remove(wrapper)
     }
-    say("Moving Sikarugir's old files to the Trash…")
-    try remove(files / "Template")
-    try remove(files / "Engines")
+    say("Moving MacWin's copy of Sikarugir's files to the Trash…")
+    try removeTestedFiles(files, remove: remove)
     return wrapper?.deletingPathExtension().lastPathComponent ?? "MacWin Steam"
+}
+
+/// Remove the tested template and engine MacWin downloaded, and their folders if nothing else is in them.
+/// Other templates and engines in Sikarugir's folder belong to Sikarugir or the person, so they stay.
+func removeTestedFiles(_ files: URL, remove: (URL) throws -> Void) throws {
+    let (template, engine) = testedFiles(files)
+    try remove(template)
+    try remove(engine)
+    removeIfEmpty(files / "Template", remove: remove)
+    removeIfEmpty(files / "Engines", remove: remove)
 }
 
 /// During Setup, right after the wrapper is built: put back a Windows Steam install that Fresh Setup set aside.
@@ -210,15 +219,17 @@ public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths 
     say("Stopping Steam and Wine…")
     _ = try? stopPrefix(prefixID, paths: paths, wait: 2)
     var keptAt: URL?
-    if keepGames, let wrapper, let steam = findWindowsSteam(sikarugirPrefixPath(wrapper))?.deletingLastPathComponent() {
+    // Games live in the wrapper's Steam, or in the Steam install Fresh Setup set aside if it didn't finish.
+    let steams = [wrapper.map(sikarugirPrefixPath), keptWindowsSteam(paths)].compactMap { $0 }
+        .compactMap { findWindowsSteam($0)?.deletingLastPathComponent() }
+    if keepGames, !steams.isEmpty {
         say("Moving your Steam games to \(keptGames.lastPathComponent)…")
-        try moveSteamGames(from: steam / "steamapps", to: keptGames)
+        for steam in steams { try moveSteamGames(from: steam / "steamapps", to: keptGames) }
         keptAt = keptGames
     }
     say("Moving MacWin's files to the Trash…")
     if let wrapper { try remove(wrapper) }
-    try remove(files / "Template")
-    try remove(files / "Engines")
+    try removeTestedFiles(files, remove: remove)
     try remove(paths.appSupport)
     try remove(paths.logs)
     removeIfEmpty(wrappers, remove: remove)  // ~/Applications/Sikarugir, if MacWin's wrapper was all it held

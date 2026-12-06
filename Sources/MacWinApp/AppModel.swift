@@ -838,7 +838,7 @@ struct LibraryItem: Identifiable, Equatable {
             do {
                 let name = try prepareFreshSetup(prefixID: prefixID, paths: paths, keepSteam: keepSteam, say: say)
                 var lastProgress = Date.distantPast
-                try downloadSikarugirFiles { line in
+                try downloadTestedSikarugirFiles { line in
                     // The download reports often; show a line about every two seconds.
                     if line.hasPrefix("Downloading"), Date().timeIntervalSince(lastProgress) < 2 { return }
                     lastProgress = Date()
@@ -882,9 +882,9 @@ struct LibraryItem: Identifiable, Equatable {
         steamNotice = "Uninstalling…"
         DispatchQueue.global().async {
             do {
-                let kept = try uninstallMacWin(prefixID: prefixID, paths: paths, keepGames: keepGames) { line in
+                let kept = try uninstallMacWin(prefixID: prefixID, paths: paths, keepGames: keepGames, say: { line in
                     DispatchQueue.main.async { self.steamNotice = line }
-                }
+                })
                 if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
                 try? moveToTrash(app)
                 DispatchQueue.main.async {

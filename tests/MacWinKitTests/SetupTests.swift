@@ -69,6 +69,9 @@ import Testing
         do { try setup(); Issue.record("expected a refusal") } catch { #expect("\(error)".contains("already uses")) }
         temp.write("Other.app/Contents/SharedSupport/prefix/drive_c/Program Files (x86)/Steam/steam.exe", "MZ")
         do { try setup(); Issue.record("expected a refusal") } catch { #expect("\(error)".contains("Already set up")) }
+        // Once that wrapper is gone (in the Trash after Fresh Setup), the record is stale and doesn't block Setup.
+        try FileManager.default.removeItem(at: other)
+        try checkPrefixAvailable("steam-main", for: app, paths: temp.paths)
     }
 
     @Test func builtPrefixIsSkipped() throws {
