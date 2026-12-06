@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Everything MacWin uses on this Mac, each with its size and a Show in Finder button.
 /// Its own window, so it can be moved and resized; the list scrolls.
-struct FilesSheet: View {
+struct FilesWindow: View {
     let model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var places: [MacWinPlace] = []

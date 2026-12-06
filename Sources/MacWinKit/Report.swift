@@ -63,12 +63,10 @@ func newestSetupLog(_ paths: AppPaths) -> URL? {
 /// What MacWin runs on: the wrapper's Sikarugir template and Wine version.
 public func wrapperDescription(_ wrapper: URL?) -> String {
     guard let wrapper else { return "no wrapper" }
-    let template = (NSDictionary(contentsOf: wrapper / "Contents/Info.plist")?["CFBundleShortVersionString"] as? String) ?? "?"
-    let wine = readText(wrapper / "Contents/SharedSupport/wine/version")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "?"
+    let versions = wrapperVersions(wrapper)
     let names = ["d3dmetal": "D3DMetal", "dxmt": "DXMT", "dxvk": "DXVK"]
     let layers = neededRenderers.map { (names[$0] ?? $0) + (rendererComplete(wrapper, $0) ? " ok" : " MISSING") }.joined(separator: ", ")
-    let versions = wrapperVersions(wrapper)
-    return "Sikarugir template \(template), \(wine), D3DMetal \(versions.d3dmetal ?? "missing")"
+    return "Sikarugir template \(versions.template ?? "?"), \(versions.engine ?? "?"), D3DMetal \(versions.d3dmetal ?? "missing")"
         + (versions.matchesTested ? " (tested set)" : " (NOT the tested set)") + "; graphics: \(layers)"
 }
 

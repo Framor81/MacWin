@@ -33,6 +33,23 @@ import Testing
         #expect(!retinaModeOn(prefix))
     }
 
+    @Test func retinaIsTurnedOffOnlyIfMacWinTurnedItOn() {
+        let prefix = temp.mkdir("prefix")
+        var calls: [Bool] = []
+        func registry(_ on: Bool) { temp.write("prefix/user.reg", "[Software\\\\Wine\\\\Mac Driver] 1\n\"RetinaMode\"=\"\(on ? "y" : "n")\"\n") }
+        let set: (Bool) -> Void = { calls.append($0); registry($0) }
+
+        applyRetina(true, prefix: prefix, setMode: set)    // a game asks: on, and MacWin remembers it did that
+        applyRetina(true, prefix: prefix, setMode: set)    // already on: nothing to do
+        applyRetina(false, prefix: prefix, setMode: set)   // MacWin turned it on, so it turns it off
+        #expect(calls == [true, false] && !retinaMarker(prefix).exists)
+
+        registry(true)                                     // switched on in Sikarugir's own settings
+        calls = []
+        applyRetina(false, prefix: prefix, setMode: set)
+        #expect(calls.isEmpty && retinaModeOn(prefix))
+    }
+
     @Test func findsGraphicsFilesNextToTheGame() {
         let exe = temp.write("Game/Binaries/Win64/Game-Win64-Shipping.exe")
         temp.write("Game/Binaries/Win64/dxgi.dll"); temp.write("Game/Binaries/Win64/D3D11.dll"); temp.write("Game/Binaries/Win64/tbb12.dll")
@@ -45,6 +62,14 @@ import Testing
         #expect(graphicsInUse(pids: [123], run: { _ in lsof }) == .gameFolder)
         let normal = "p123\nn/W/prefix/drive_c/windows/system32/dxgi.dll\nn/W/renderer/d3dmetal/external/libd3dshared.dylib\n"
         #expect(graphicsInUse(pids: [123], run: { _ in normal }) == .d3dmetal)
+    }
+
+    @Test func graphicsProblemsSayWhatToDo() {
+        #expect(graphicsProblem(expected: .d3dmetal, used: .d3dmetal) == nil)
+        #expect(graphicsProblem(expected: .d3dmetal, used: .unknown) == nil)
+        #expect(graphicsProblem(expected: .d3dmetal, used: .wine)?.hasPrefix("D3DMetal didn't load") == true)
+        #expect(graphicsProblem(expected: .d3dmetal, used: .gameFolder)?.contains("game's own folder") == true)
+        #expect(graphicsProblem(expected: .d3dmetal, used: .dxmt) == "The game is using DXMT instead of D3DMetal. Check its Game Settings.")
     }
 
     @Test func collectsWineErrorsWithoutRepeats() {

@@ -149,6 +149,26 @@ public func graphicsInUse(pids: [Int32], run: ([String]) -> String = { run($0).o
     return sawWined3d ? .wine : .unknown
 }
 
+/// Wait this long after a game appears before checking its graphics: games load their graphics layer while starting.
+public let graphicsCheckDelay: TimeInterval = 12
+
+/// What's wrong when a game isn't using the graphics layer its settings ask for, and what to do about it.
+/// nil when it is, or when it couldn't be checked.
+public func graphicsProblem(expected: GraphicsInUse, used: GraphicsInUse) -> String? {
+    switch used {
+    case expected, .unknown:
+        return nil
+    case .wine:
+        return "\(expected.rawValue) didn't load, so the game is using Wine's own graphics. Run Repair in Settings "
+            + "(and Rebuild if it offers), then play again. Diagnose in the ⋯ menu checks more."
+    case .gameFolder:
+        return "Graphics files in the game's own folder load instead of \(expected.rawValue). Diagnose in the ⋯ menu names them; "
+            + "move them out of the folder, or verify the game's files in Steam."
+    default:
+        return "The game is using \(used.rawValue) instead of \(expected.rawValue). Check its Game Settings."
+    }
+}
+
 func graphicsCheckFile(_ profileID: String, _ paths: AppPaths) -> URL { paths.logs / profileID / "graphics.txt" }
 
 /// Remember what the last launch used, for reports. Kept beside the game's launch log.

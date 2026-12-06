@@ -48,5 +48,41 @@ struct CheckStep: Identifiable, Equatable {
     var state: State = .waiting
     var detail = ""
 
-    static func make(_ titles: [String]) -> [CheckStep] { titles.enumerated().map { CheckStep(id: $0.offset, title: $0.element) } }
+    /// One step per case, in order. A check's raw value is its place in the list.
+    static func make<C: NamedCheck>(_: C.Type) -> [CheckStep] { C.allCases.map { CheckStep(id: $0.rawValue, title: $0.title) } }
+}
+
+/// The checks of a Checklist, by name, so code can't put a result on the wrong line.
+protocol NamedCheck: CaseIterable, RawRepresentable where RawValue == Int {
+    var title: String { get }
+}
+
+enum RepairCheck: Int, NamedCheck {
+    case rosetta, sikarugirFiles, windowsSteam, wineEngine, graphicsLayers, testedVersions, steamResponding
+    var title: String {
+        switch self {
+        case .rosetta: return "Rosetta"
+        case .sikarugirFiles: return "Sikarugir's files"
+        case .windowsSteam: return "Windows Steam"
+        case .wineEngine: return "Wine engine"
+        case .graphicsLayers: return "Graphics layers"
+        case .testedVersions: return "Tested versions"
+        case .steamResponding: return "Steam responding"
+        }
+    }
+}
+
+enum DiagnoseCheck: Int, NamedCheck {
+    case settings, graphicsFiles, gameFolder, wineEngine, start, graphicsInUse, staysOpen
+    var title: String {
+        switch self {
+        case .settings: return "Game settings"
+        case .graphicsFiles: return "Graphics files"
+        case .gameFolder: return "Game folder"
+        case .wineEngine: return "Wine engine"
+        case .start: return "Start the game"
+        case .graphicsInUse: return "Graphics in use"
+        case .staysOpen: return "Stays open"
+        }
+    }
 }

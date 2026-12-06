@@ -79,10 +79,10 @@ import Testing
         let app = try wrapper()
         let wine = "Apps/MacWin.app/Contents/SharedSupport/wine"
         engine(at: wine)
-        #expect(engineProblem(app, run: { _ in RunResult(status: 0, output: "wine-10.0 (Sikarugir)\n") }) == nil)
-        #expect(engineProblem(app, run: { _ in RunResult(status: 1, output: "Bad CPU type in executable") })?.contains("Bad CPU type") == true)
+        #expect(checkEngine(app, run: { _ in RunResult(status: 0, output: "wine-10.0 (Sikarugir)\n") }) == EngineCheck(version: "wine-10.0 (Sikarugir)", problem: nil))
+        #expect(checkEngine(app, run: { _ in RunResult(status: 1, output: "Bad CPU type in executable") }).problem?.contains("Bad CPU type") == true)
         temp.write("\(wine)/lib/wine/x86_64-unix/ntdll.so", "")  // an empty placeholder
-        #expect(engineProblem(app, run: { _ in RunResult(status: 0, output: "wine-10.0") }) == "Missing or empty: ntdll.so")
+        #expect(checkEngine(app, run: { _ in RunResult(status: 0, output: "wine-10.0") }).problem == "Missing or empty: ntdll.so")
     }
 
     @Test func replacingTheEngineKeepsSteamAndGames() throws {
@@ -93,7 +93,7 @@ import Testing
         #expect(run(["/usr/bin/tar", "-cJf", archive.path, "-C", (temp.url / "temp-engine").path, "wswine.bundle"]).status == 0)
         try replaceEngine(app, archive: archive, remove: delete, say: { _ in })
         #expect(wrapperVersions(app).engine == testedEngineVersion)
-        #expect(engineProblem(app, run: { _ in RunResult(status: 0, output: "wine-10.0") }) == nil)
+        #expect(checkEngine(app, run: { _ in RunResult(status: 0, output: "wine-10.0") }).problem == nil)
         #expect(findWindowsSteam(sikarugirPrefixPath(app)) != nil)
         #expect((sikarugirPrefixPath(app) / "drive_c/Program Files (x86)/Steam/steamapps/common/MECCHA CHAMELEON/game.exe").exists)
         #expect(!(app / "Contents/SharedSupport/wine.macwin-new").exists)

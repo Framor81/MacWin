@@ -233,7 +233,7 @@ struct Hero: View {
     }
 }
 
-/// Shown when a game closed by itself right after starting: what to try next.
+/// Shown when a game closed soon after starting: what to try next.
 struct FailureHelp: View {
     let model: AppModel
     let item: LibraryItem

@@ -66,10 +66,28 @@ public func retinaModeOn(_ prefix: URL) -> Bool {
     return false
 }
 
-/// Turn Retina mode on or off for the prefix before a game starts. It's prefix-wide, so it is set to each
-/// game's choice right before that game starts.
-func setRetinaMode(_ on: Bool, prefix: URL, wine: String, env: Env) {
-    guard retinaModeOn(prefix) != on else { return }
+/// Marks that MacWin turned Retina mode on, so it's MacWin's to turn off again.
+func retinaMarker(_ prefix: URL) -> URL { prefix / ".macwin-retina" }
+
+/// Apply a game's Retina choice right before it starts. Retina mode is one setting for the whole prefix, so
+/// MacWin turns it on for games that ask, and back off only if MacWin turned it on: someone who switched it on
+/// in Sikarugir's own settings keeps it.
+func applyRetina(_ wanted: Bool, prefix: URL, setMode: (Bool) -> Void) {
+    let marker = retinaMarker(prefix)
+    switch (wanted, retinaModeOn(prefix)) {
+    case (true, false):
+        setMode(true)
+        try? writeText("Retina mode was turned on by MacWin for a game that asks for it.\n", to: marker)
+    case (false, true) where marker.exists:
+        setMode(false)
+        try? FileManager.default.removeItem(at: marker)
+    default:
+        break
+    }
+}
+
+/// Set the Wine Mac driver's RetinaMode for the prefix.
+func setRetinaMode(_ on: Bool, wine: String, env: Env) {
     _ = run([wine, "reg", "add", #"HKCU\Software\Wine\Mac Driver"#, "/v", "RetinaMode", "/t", "REG_SZ", "/d", on ? "y" : "n", "/f"],
             env: env.dictionary, timeout: 30)
 }
