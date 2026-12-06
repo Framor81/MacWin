@@ -40,7 +40,7 @@ Already made a wrapper with Windows Steam by hand? Click **Use Existing Wrapper�
 | --- | --- |
 | A game won't start, or Steam's window won't open | **Settings → Restart Wine** (or ⇧⌘R). It quits Steam and every game, then opens Steam again. MacWin also offers it when a game hasn't appeared after a while. |
 | Steam or a game is stuck | **Steam → Stop Everything** (⌘.). This closes everything in the wrapper. |
-| "The d3dmetal graphics layer is missing" | Your Sikarugir files predate D3DMetal. Click **Download** in **Setup** if it's offered, then **Settings → Repair**, and click **Play** again. |
+| "The d3dmetal graphics layer is missing", or a game says it needs a D3D11 or DirectX 12 GPU | MacWin normally fixes this by itself when it opens or when you click **Play**: it downloads Sikarugir's tested graphics files if needed. If it doesn't, click **Settings → Repair**, then **Play** again. |
 | "Not signed in" after signing in somewhere else | Steam allows one signed-in client per account. Click **Show Steam** and sign in again. |
 | Isaac crashes with mods installed | In the Library, choose **⋯ → Fixes…** and apply **Disable Isaac mods**. Undo it the same way. |
 | The camera spins in Raft or another game | Switch the game to **fullscreen** in its settings. In a window, Wine can lose track of trackpad movement. |

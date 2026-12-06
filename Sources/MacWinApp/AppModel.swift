@@ -154,6 +154,7 @@ struct LibraryItem: Identifiable, Equatable {
                 }
                 self.loaded = true
                 if steam == .signedIn && self.steamNotice == "Starting Steam in the background…" { self.steamNotice = nil }
+                self.ensureGraphicsIfNeeded()
                 self.startSteamEarlyIfWanted()
                 self.refreshing = false
             }
@@ -211,7 +212,17 @@ struct LibraryItem: Identifiable, Equatable {
         work {
             // Steam can keep running after its window process dies. Games then fail to start, or misbehave
             // (its overlay still hooks the mouse). With no game running, restart Steam before playing.
-            let prefix = try wrapper(prefixID: prefixID, paths: paths).prefix
+            let w = try wrapper(prefixID: prefixID, paths: paths)
+            let prefix = w.prefix
+            if let renderer = game.renderer, !rendererComplete(w.app, renderer) {
+                DispatchQueue.main.async { self.status[game.id] = "Getting the graphics files this game needs…" }
+                let (_, missing) = try repairRenderersDownloadingIfNeeded(w.app) { line in
+                    DispatchQueue.main.async { self.status[game.id] = line }
+                }
+                if missing.contains(renderer) {
+                    throw MacWinError("Couldn't get \(renderer), the graphics layer this game needs. Use Report a Problem in the game's ⋯ menu so we can look.")
+                }
+            }
             if !otherGameRunning && steamRunning(prefix) && !steamUIRunning() {
                 DispatchQueue.main.async { self.status[game.id] = "Steam stopped responding. Restarting it first…" }
                 _ = try stopPrefix(prefixID, paths: paths, wait: 2)
@@ -346,6 +357,33 @@ struct LibraryItem: Identifiable, Equatable {
         DispatchQueue.global().async {
             let url = problemReportURL(game: game, steam: steam, prefixID: prefixID, paths: paths)
             DispatchQueue.main.async { NSWorkspace.shared.open(url) }
+        }
+    }
+
+    private var checkedGraphics = false
+
+    /// Once per launch: if the wrapper's graphics layers (D3DMetal, DXMT, DXVK) are missing or only empty
+    /// placeholders, get them in the background, downloading Sikarugir's tested files when needed.
+    func ensureGraphicsIfNeeded() {
+        guard !checkedGraphics, steamReady, !repairing else { return }
+        checkedGraphics = true
+        let prefixID = self.prefixID, paths = self.paths
+        DispatchQueue.global().async {
+            guard let app = try? wrapper(prefixID: prefixID, paths: paths).app,
+                  neededRenderers.contains(where: { !rendererComplete(app, $0) }) else { return }
+            DispatchQueue.main.async { self.repairing = true; self.steamNotice = "Getting graphics files…" }
+            let result = try? repairRenderersDownloadingIfNeeded(app) { line in
+                DispatchQueue.main.async { self.steamNotice = line }
+            }
+            DispatchQueue.main.async {
+                self.repairing = false
+                let ok = result?.stillMissing.isEmpty == true
+                self.steamNotice = ok ? "Graphics files ready." : "Couldn't get all graphics files. Settings → Repair to try again."
+                self.repairMessage = ok ? "Restored automatically when MacWin opened." : nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    if self.steamNotice == "Graphics files ready." { self.steamNotice = nil }
+                }
+            }
         }
     }
 

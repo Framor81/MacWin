@@ -214,6 +214,10 @@ public func runSetup(name: String, prefixID: String, paths: AppPaths = AppPaths(
     report(.result("\(template.lastPathComponent), \(engine.lastPathComponent)"))
     report(.step(2, "Wrapper"))
     report(.result(try createWrapper(template: template, engine: engine, app: app, name: name)))
+    let graphics = repairRenderers(app, files: files)  // the template has them all; this makes sure
+    if !graphics.stillMissing.isEmpty {
+        report(.note("Graphics layers missing: \(graphics.stillMissing.joined(separator: ", ")). Settings → Repair downloads them."))
+    }
     report(.step(3, "Wine prefix"))
     report(.result(try buildPrefix(app: app, log: logs / "\(prefixID)-prefix.log")))
     let installer = paths.appSupport / "installers/SteamSetup.exe"
