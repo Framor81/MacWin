@@ -59,5 +59,8 @@ codesign --force --sign - -r='designated => identifier "io.github.framor81.macwi
 zip="$out/MacWin-$version.zip"
 rm -f "$zip"
 ditto -c -k --keepParent --norsrc --noextattr "$app" "$zip"
-(cd "$out" && shasum -a 256 "$(basename "$zip")" > SHA256SUMS)
+# The same zip under a fixed name, so the README's link (releases/latest/download/MacWin.zip) downloads
+# the newest MacWin straight away. The in-app updater ignores it: it reads the versioned MacWin-*.zip.
+cp "$zip" "$out/MacWin.zip"
+(cd "$out" && shasum -a 256 "$(basename "$zip")" MacWin.zip > SHA256SUMS)
 echo "Built $app ($(du -sh "$app" | cut -f1)) and $zip ($(du -h "$zip" | cut -f1))"

@@ -63,8 +63,9 @@ def main() -> int:
     parser.add_argument("directory", type=Path)
     parser.add_argument("--write-checksums", action="store_true")
     args = parser.parse_args()
-    zips = sorted(args.directory.glob("MacWin-*.zip"))
-    if not zips:
+    # MacWin-<version>.zip for the updater, and the same zip as MacWin.zip for the README's direct link.
+    zips = sorted(args.directory.glob("MacWin-*.zip")) + sorted(args.directory.glob("MacWin.zip"))
+    if not any(path.name != "MacWin.zip" for path in zips):
         parser.error("No MacWin-*.zip found. Run scripts/build-app.sh first.")
     for path in zips:
         check_zip(path)

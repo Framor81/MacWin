@@ -48,7 +48,7 @@ struct AddGameSheet: View {
                 .font(.callout).foregroundStyle(.secondary)
 
             HStack {
-                Button("How to Add a Game…") { model.open(repoURL + "/blob/main/docs/add-a-game.md") }.buttonStyle(.link)
+                Button("Tutorial: Add a Game and Change Settings…") { model.open(repoURL + "/blob/main/docs/add-a-game.md") }.buttonStyle(.link)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }

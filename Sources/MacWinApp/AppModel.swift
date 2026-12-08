@@ -89,7 +89,8 @@ struct LibraryItem: Identifiable, Equatable {
     var launching: [String: Date] = [:]   // Play was clicked; waiting for the game to appear
     var runningSince: [String: Date] = [:]  // when each running game appeared
     private var goneSince: [String: Date] = [:]  // a running game disappeared; confirmed gone after a few seconds
-    private var stopping: Set<String> = []   // closed on purpose: no "closed after N seconds" help
+    private(set) var stopping: Set<String> = []  // being closed on purpose: shows "Closing…", and no "closed after N seconds" help
+    var wineAction: WineAction?  // Stop Everything or Restart Wine at work; their buttons wait while it's set
     var failure: [String: String] = [:]     // game id → it closed soon after starting
     var trying: [String: String] = [:]      // game id → graphics layer being tried just this once
     var graphicsInUse: [String: GraphicsInUse] = [:]  // what the running game really uses
@@ -339,26 +340,39 @@ struct LibraryItem: Identifiable, Equatable {
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        guard wineAction == nil else { return }
         let prefixID = self.prefixID, paths = self.paths
         closingAllGames()
-        steamNotice = "Restarting Wine…"
+        wineAction = .restarting(names.isEmpty ? "Restarting Wine…" : "Closing \(names.joined(separator: " and ")) and restarting Wine…")
+        steamNotice = nil
         launching = [:]
         status = [:]
         work {
             let result = try stopPrefix(prefixID, paths: paths, wait: 2)
             if !result.stubborn.isEmpty { throw MacWinError("Some Wine processes wouldn't quit. Restart your Mac, then try again.") }
-            DispatchQueue.main.async { self.steamNotice = "Starting Steam…" }
+            DispatchQueue.main.async { self.wineAction = .restarting("Starting Steam again…") }
             try signIn(prefixID: prefixID, paths: paths, timeout: 300)
         } done: { ok in
+            self.wineAction = nil
             self.steamNotice = ok ? "Wine restarted. Ready to play." : nil
             if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.steamNotice == "Wine restarted. Ready to play." { self.steamNotice = nil } } }
         }
     }
 
     func stopEverything() {
+        guard wineAction == nil else { return }
         closingAllGames()
+        wineAction = .stopping(running.isEmpty ? "Stopping Steam…" : "Closing every game and Steam…")
         let prefixID = self.prefixID, paths = self.paths
-        work { _ = try stopPrefix(prefixID, paths: paths) } done: { _ in self.status = [:] }
+        work { _ = try stopPrefix(prefixID, paths: paths) } done: { ok in
+            self.wineAction = nil
+            self.status = [:]
+            guard ok else { return }
+            self.steamNotice = "Stopped Steam and every game."
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                if self.steamNotice == "Stopped Steam and every game." { self.steamNotice = nil }
+            }
+        }
     }
 
     func useExistingWrapper() {
@@ -1056,4 +1070,10 @@ func signIn(prefixID: String, paths: AppPaths, timeout: TimeInterval) throws {
                                          timeout: timeout, say: { _ in }) {
         throw MacWinError(blocker.replacingOccurrences(of: "then launch again", with: "then click Play again"))
     }
+}
+
+/// Stop Everything or Restart Wine while it runs, with what to show people.
+enum WineAction: Equatable {
+    case stopping(String), restarting(String)
+    var message: String { switch self { case let .stopping(m), let .restarting(m): return m } }
 }

@@ -48,13 +48,14 @@ struct MacWinApp: App {
             CommandMenu("Steam") {
                 Button("Open Windows Steam") { model.openSteamWindow() }.disabled(!model.steamReady)
                 Button("Stop Everything") { model.stopEverything() }.keyboardShortcut(".", modifiers: .command)
+                    .disabled(model.wineAction != nil)
                 Button("Restart Wine") { model.restartWine() }.keyboardShortcut("r", modifiers: [.command, .shift])
-                    .disabled(!model.steamReady)
+                    .disabled(!model.steamReady || model.wineAction != nil)
                 Divider()
                 Button("Use Existing Wrapper…") { model.useExistingWrapper() }
             }
             CommandGroup(replacing: .help) {
-                Button("How to Add a Game…") { model.open(repoURL + "/blob/main/docs/add-a-game.md") }
+                Button("Tutorial: Add a Game and Change Settings…") { model.open(repoURL + "/blob/main/docs/add-a-game.md") }
                 Button("Open My Profiles Folder") { model.openProfilesFolder() }
                 Divider()
                 Button("Release Notes") { model.open(releaseNotesURL(MacWinKit.version)) }
@@ -166,7 +167,14 @@ struct SteamStatusCard: View {
                     .shadow(color: color.opacity(0.8), radius: model.steam == .signedIn ? 4 : 0)
                 Text(model.steam.label).font(.callout.weight(.semibold))
             }
-            Text(model.steamNotice ?? detail).font(.caption).foregroundStyle(.secondary)
+            if let action = model.wineAction {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini)
+                    Text(action.message).font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text(model.steamNotice ?? detail).font(.caption).foregroundStyle(.secondary)
+            }
             if model.steam == .closed || model.steam == .waitingForSignIn {
                 Button(model.steam == .closed ? "Open Steam" : "Show Steam") { model.openSteamWindow() }
                     .controlSize(.small)

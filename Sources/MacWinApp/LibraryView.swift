@@ -152,7 +152,7 @@ struct Hero: View {
                             Label("Stop", systemImage: "stop.fill").font(.title3.weight(.semibold)).padding(.horizontal, 22).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
-                        .disabled(model.busy.contains(item.id))
+                        .disabled(model.busy.contains(item.id) || model.stopping.contains(item.id))
                     } else if model.launching[item.id] != nil {
                         Button {} label: {
                             HStack(spacing: 8) {
@@ -176,7 +176,7 @@ struct Hero: View {
                     }
                     Menu { GameMenu(model: model, item: item) } label: { Image(systemName: "ellipsis") }
                         .menuStyle(.button).menuIndicator(.hidden).controlSize(.large).fixedSize()
-                    if model.busy.contains(item.id) { ProgressView().controlSize(.small).tint(.white) }
+                    if model.busy.contains(item.id), !model.stopping.contains(item.id) { ProgressView().controlSize(.small).tint(.white) }
                     VStack(alignment: .leading, spacing: 4) {
                         Pill(text: item.ratingLabel, color: item.rating.color, onDark: true)
                         if let warning = model.graphicsWarning[item.id] {
@@ -185,6 +185,11 @@ struct Hero: View {
                         }
                         if let failure = model.failure[item.id] {
                             FailureHelp(model: model, item: item, message: failure)
+                        } else if model.running[item.id] != nil, model.stopping.contains(item.id) {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small).tint(.white)
+                                Text("Closing \(item.profile.name)…").font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.9))
+                            }
                         } else if model.running[item.id] != nil {
                             HStack(spacing: 10) {
                                 Label(runningText, systemImage: "circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
@@ -317,8 +322,8 @@ struct GameMenu: View {
         if item.installed { Button("Diagnose…") { model.diagnose(item) } }
         if item.installed { Button("Report a Problem…") { model.reportProblem(item.profile) } }
         Divider()
-        Button("Stop Everything") { model.stopEverything() }
-        Button("Restart Wine") { model.restartWine() }
+        Button("Stop Everything") { model.stopEverything() }.disabled(model.wineAction != nil)
+        Button("Restart Wine") { model.restartWine() }.disabled(model.wineAction != nil)
     }
 }
 

@@ -4,7 +4,7 @@ Get Windows Steam running on an Apple Silicon Mac and play The Binding of Isaac:
 
 ## 1. Install MacWin
 
-[Download the latest release](https://github.com/Framor81/MacWin/releases/latest), unzip it and drag **MacWin** to Applications.
+[Download the latest release](https://github.com/Framor81/MacWin/releases/latest/download/MacWin.zip), unzip it and drag **MacWin** to Applications.
 
 MacWin isn't notarized by Apple yet, so the first time you open it macOS says it can't verify the developer:
 

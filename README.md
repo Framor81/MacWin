@@ -29,7 +29,7 @@ Tested on an Apple M4 Mac. Every other game in your Windows Steam library shows 
 
 <img src="docs/media/macwin-setup.gif" alt="MacWin setup, sped up: download the Wine engine, Set Up builds Windows Steam, Steam updates itself, then you sign in with your own Steam account" width="640">
 
-1. [Download MacWin](https://github.com/Framor81/MacWin/releases/latest) (about 1 MB), unzip it and drag it to Applications.
+1. [Download MacWin](https://github.com/Framor81/MacWin/releases/latest/download/MacWin.zip) (about 1.5 MB), unzip it and drag it to Applications. ([All releases](https://github.com/Framor81/MacWin/releases))
 2. Open it. MacWin isn't notarized yet, so macOS asks once: click **Done**, then **System Settings → Privacy & Security → Open Anyway**.
 3. In **Setup**, click **Install Rosetta** (if asked) and **Download** next to Sikarugir; MacWin gets the right Wine engine from Sikarugir's official GitHub, nothing to pick yourself. Then click **Set Up**. About a minute later Windows Steam opens; it updates itself, then asks you to sign in.
 4. Install your games in Windows Steam and click **Play** in MacWin's **Library**.
@@ -45,7 +45,7 @@ flowchart LR
     A[MacWin] --> B[Sikarugir<br/>Wine + Rosetta 2] --> C[Windows Steam] --> D[Your game]
 ```
 
-Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game needs no coding and no file editing: pick its settings in **Game Settings** and share them in one click. See [Add a game](docs/add-a-game.md).
+Each supported game has a small [JSON profile](profiles) that says what it needs: the graphics layer (D3DMetal, DXMT or DXVK), how to start it, and any fixes, all of which can be undone. Adding a game needs no coding and no file editing: pick its settings in **Game Settings** and share them in one click. See the [tutorial: add a game and change its settings](docs/add-a-game.md).
 
 - **Private:** no accounts or telemetry. You sign in in Steam's own window, so MacWin never sees your password. It only goes online to download Sikarugir's Wine engine (GitHub) and Steam's installer (Valve) during setup, and to check for updates when you ask.
 - **Small:** a native app under 4 MB. Wrappers are cloned rather than copied, so they take less disk.
@@ -60,7 +60,7 @@ macwin list
 
 ## Links
 
-[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/README.md)
+[Setup guide](docs/isaac-setup.md) · [Tutorial: add a game and change settings](docs/add-a-game.md) · [Trial log](docs/trial-log.md) · [Contributing](CONTRIBUTING.md) · [Release notes](docs/releases/README.md)
 
 ## What's new in 0.2.8
 

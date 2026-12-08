@@ -51,11 +51,15 @@ struct SettingsView: View {
                     if !model.repairSteps.isEmpty { Checklist(steps: model.repairSteps) }
                     Divider()
                     Row(title: "Restart Wine", detail: model.steamNotice ?? "A game won't start or Steam's window won't open? Quits Steam and every game, then opens Steam again.") {
-                        Button("Restart Wine") { model.restartWine() }.disabled(!model.steamReady)
+                        WorkingButton(title: "Restart Wine", working: { if case .restarting = model.wineAction { true } else { false } }(),
+                                      workingTitle: "Restarting…") { model.restartWine() }
+                            .disabled(!model.steamReady || model.wineAction != nil)
                     }
                     Divider()
                     Row(title: "Stop Everything", detail: "Closes Steam and every game in the wrapper.") {
-                        Button("Stop Everything") { model.stopEverything() }.disabled(!model.steamReady)
+                        WorkingButton(title: "Stop Everything", working: { if case .stopping = model.wineAction { true } else { false } }(),
+                                      workingTitle: "Stopping…") { model.stopEverything() }
+                            .disabled(!model.steamReady || model.wineAction != nil)
                     }
                     Divider()
                     Row(title: "Report a problem", detail: "Opens a GitHub form with your Mac, MacWin and a short log, personal details removed. You review it before sending. For a game, use its ⋯ menu.") {
@@ -128,6 +132,24 @@ private struct Row<Actions: View>: View {
             }
             Spacer(minLength: 12)
             HStack(spacing: 8) { actions() }
+        }
+    }
+}
+
+/// A button that shows a spinner and "Stopping…" while its action runs.
+private struct WorkingButton: View {
+    let title: String
+    let working: Bool
+    let workingTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            if working {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(workingTitle) }
+            } else {
+                Text(title)
+            }
         }
     }
 }
