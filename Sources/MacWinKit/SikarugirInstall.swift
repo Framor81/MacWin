@@ -68,6 +68,26 @@ public func downloadTestedSikarugirFiles(into root: URL = sikarugirFiles, say: @
     }
 }
 
+/// Fresh Setup's first step: download new copies of the tested template and engine into a folder beside
+/// Sikarugir's, and check them, before anything old is removed. If the download fails, nothing has changed.
+/// `prepareFreshSetup(replacement:)` moves them into place.
+public func downloadFreshTestedFiles(into root: URL = sikarugirFiles, say: @escaping (String) -> Void = { print($0) }) throws -> URL {
+    let staging = root / ".macwin-fresh"
+    try? FileManager.default.removeItem(at: staging)  // a download an earlier Fresh Setup didn't finish
+    let total = testedTemplate.size + testedEngine.size
+    var before: Int64 = 0
+    do {
+        for file in [testedTemplate, testedEngine] {
+            try fetchSikarugirFile(file, into: staging) { written in say("Downloading Sikarugir… \(megabytes(before + written)) of \(megabytes(total))") }
+            before += file.size
+        }
+    } catch {
+        try? FileManager.default.removeItem(at: staging)
+        throw error
+    }
+    return staging
+}
+
 /// The tested Wine engine's archive, downloading it if it isn't in Sikarugir's Engines folder yet.
 public func testedEngineArchive(_ root: URL = sikarugirFiles, say: @escaping (String) -> Void = { print($0) }) throws -> URL {
     let archive = root / "Engines" / testedEngine.url.lastPathComponent
@@ -82,7 +102,11 @@ func fetchSikarugirFile(_ file: SikarugirDownload, into root: URL, progress: @es
     try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: work) }
     let archive = work / file.url.lastPathComponent
-    try download(file.url, to: archive, progress: progress)
+    try download(file.url, to: archive, whenGone: """
+        Sikarugir's GitHub no longer has \(file.url.lastPathComponent), the tested version MacWin builds from. \
+        Your current setup keeps working. Check https://github.com/Framor81/MacWin/releases for a MacWin that \
+        uses Sikarugir's newer files, or open an issue there.
+        """, progress: progress)
     guard try fileSHA256(archive) == file.sha256 else {
         throw MacWinError("\(file.url.lastPathComponent) doesn't match the checksum GitHub lists for it, so MacWin didn't use it. Try again.")
     }
@@ -108,14 +132,17 @@ func fileSHA256(_ url: URL) throws -> String {
     return hasher.finalize().map { String(format: "%02x", $0) }.joined()
 }
 
-/// Download a file to `destination`, reporting bytes written as it goes.
-func download(_ url: URL, to destination: URL, progress: @escaping (Int64) -> Void) throws {
+/// Download a file to `destination`, reporting bytes written as it goes. `whenGone` replaces the usual
+/// message when the server says the file isn't there any more (404 or 410).
+func download(_ url: URL, to destination: URL, whenGone: String? = nil, progress: @escaping (Int64) -> Void) throws {
     final class Delegate: NSObject, URLSessionDownloadDelegate {
-        let destination: URL, progress: (Int64) -> Void
+        let destination: URL, whenGone: String?, progress: (Int64) -> Void
         let done = DispatchSemaphore(value: 0)
         var failure: Error?
         var lastReport = Date.distantPast
-        init(_ destination: URL, _ progress: @escaping (Int64) -> Void) { self.destination = destination; self.progress = progress }
+        init(_ destination: URL, _ whenGone: String?, _ progress: @escaping (Int64) -> Void) {
+            self.destination = destination; self.whenGone = whenGone; self.progress = progress
+        }
 
         func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
                         totalBytesWritten written: Int64, totalBytesExpectedToWrite _: Int64) {
@@ -123,6 +150,7 @@ func download(_ url: URL, to destination: URL, progress: @escaping (Int64) -> Vo
         }
         func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
             if let code = (downloadTask.response as? HTTPURLResponse)?.statusCode, code != 200 {
+                if let whenGone, [404, 410].contains(code) { failure = MacWinError(whenGone); return }
                 failure = MacWinError("GitHub answered \(code) for \(downloadTask.originalRequest?.url?.lastPathComponent ?? "a download"). Try again later.")
                 return
             }
@@ -133,7 +161,7 @@ func download(_ url: URL, to destination: URL, progress: @escaping (Int64) -> Vo
             done.signal()
         }
     }
-    let delegate = Delegate(destination, progress)
+    let delegate = Delegate(destination, whenGone, progress)
     let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
     session.downloadTask(with: url).resume()
     delegate.done.wait()

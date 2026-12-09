@@ -101,10 +101,11 @@ public func moveToTrash(_ url: URL) throws {
 }
 
 /// Fresh Setup, before Setup runs again: stop Wine, set the Windows Steam install aside (unless it should be
-/// reinstalled too), and move the wrapper and Sikarugir's files to the Trash. Returns the wrapper's name, so
-/// Setup rebuilds it in the same place.
+/// reinstalled too), and move the wrapper and Sikarugir's files to the Trash. `replacement` holds the new
+/// tested files, downloaded and checked before anything was removed (see `downloadFreshTestedFiles`); they go
+/// where the old ones were. Returns the wrapper's name, so Setup rebuilds it in the same place.
 public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPaths = AppPaths(), keepSteam: Bool,
-                              files: URL = sikarugirFiles, remove: (URL) throws -> Void = moveToTrash,
+                              files: URL = sikarugirFiles, replacement: URL? = nil, remove: (URL) throws -> Void = moveToTrash,
                               say: (String) -> Void = { print($0) }) throws -> String {
     let wrapper = try readPrefixRecord(prefixPath(prefixID, paths))?.wrapperPath
     if let wrapper { try requireConnected(wrapper) }
@@ -126,6 +127,13 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
     }
     say("Moving MacWin's copy of Sikarugir's files to the Trash…")
     try removeTestedFiles(files, remove: remove)
+    if let replacement {
+        for (new, old) in zip([testedFiles(replacement).template, testedFiles(replacement).engine], [testedFiles(files).template, testedFiles(files).engine]) {
+            try FileManager.default.createDirectory(at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: new, to: old)
+        }
+        try? FileManager.default.removeItem(at: replacement)
+    }
     return wrapper?.deletingPathExtension().lastPathComponent ?? "MacWin Steam"
 }
 
@@ -149,8 +157,8 @@ func restoreKeptWindowsSteam(into app: URL, paths: AppPaths) throws -> Bool {
 }
 
 /// Move Steam games between two folders laid out like Steam's `steamapps`: the `appmanifest_*.acf` install
-/// records and the game folders in `common/`. Anything already at the destination stays where it is.
-/// Returns how many install records moved.
+/// records, the game folders in `common/` and workshop items in `workshop/`. Anything already at the
+/// destination stays where it is. Returns how many install records moved.
 @discardableResult
 func moveSteamGames(from source: URL, to destination: URL) throws -> Int {
     let fm = FileManager.default
@@ -164,14 +172,51 @@ func moveSteamGames(from source: URL, to destination: URL) throws -> Int {
     for name in names(source / "common") where !(destination / "common" / name).exists {
         try fm.moveItem(at: source / "common" / name, to: destination / "common" / name)
     }
+    try mergeMove(from: source / "workshop", to: destination / "workshop")
     return moved
 }
 
-/// After Steam is installed: move back games that Uninstall kept in ~/MacWin Steam Games.
+/// Where Uninstall keeps saves, inside the kept-games folder: Steam's per-account `userdata` (Steam Cloud's
+/// local copies, some games' saves) and the Windows user folders, where most games save (AppData,
+/// Documents/My Games, Saved Games).
+let keptSteamUserdata = "Saves/Steam userdata", keptWindowsUsers = "Saves/Windows users"
+
+/// Uninstall → Keep My Games: move a prefix's Steam games, workshop items and saves into `kept`.
+func keepGamesAndSaves(from prefix: URL, to kept: URL) throws {
+    guard let steam = findWindowsSteam(prefix)?.deletingLastPathComponent() else { return }
+    try moveSteamGames(from: steam / "steamapps", to: kept)
+    try mergeMove(from: steam / "userdata", to: kept / keptSteamUserdata)
+    try mergeMove(from: prefix / "drive_c/users", to: kept / keptWindowsUsers)
+}
+
+/// Move everything in `source` into `destination`, going into folders both sides have. Anything already at
+/// the destination wins and its counterpart stays in `source`. Links are moved as links and never followed:
+/// Wine's user folders link to each other, and a followed link could move files from outside the prefix.
+func mergeMove(from source: URL, to destination: URL) throws {
+    let fm = FileManager.default
+    func kind(_ url: URL) -> FileAttributeType? { (try? fm.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType }
+    guard kind(source) == .typeDirectory else { return }
+    try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+    for name in (try? fm.contentsOfDirectory(atPath: source.path)) ?? [] {
+        let from = source / name, to = destination / name
+        switch (kind(from), kind(to)) {
+        case (_, nil): try fm.moveItem(at: from, to: to)
+        case (.typeDirectory?, .typeDirectory?): try mergeMove(from: from, to: to)
+        case (.typeSymbolicLink?, _): try fm.removeItem(at: from)  // only a link, and the destination has its own
+        default: break
+        }
+    }
+    removeIfEmpty(source)
+}
+
+/// After Steam is installed: move back the games, workshop items and saves Uninstall kept in ~/MacWin Steam Games.
+/// A save the new install already has stays in the kept folder rather than replacing it.
 func restoreKeptGames(into prefix: URL, from kept: URL = keptGamesFolder()) throws -> Int {
     guard kept.exists, let steam = findWindowsSteam(prefix)?.deletingLastPathComponent() else { return 0 }
     let moved = try moveSteamGames(from: kept, to: steam / "steamapps")
-    removeIfEmpty(kept / "common")
+    try mergeMove(from: kept / keptSteamUserdata, to: steam / "userdata")
+    try mergeMove(from: kept / keptWindowsUsers, to: prefix / "drive_c/users")
+    for leftover in ["Saves", "common"] { removeIfEmpty(kept / leftover) }
     removeIfEmpty(kept)
     return moved
 }
@@ -225,8 +270,8 @@ public func customWrapper(prefixID: String = defaultPrefixID, paths: AppPaths = 
     return wrapper
 }
 
-/// Remove MacWin's files. With keepGames, Steam's games and their install records move to ~/MacWin Steam Games
-/// first. Everything else goes to the Trash. (The app removes itself afterwards.) A wrapper MacWin didn't make
+/// Remove MacWin's files. With keepGames, Steam's games, their install records, workshop items and saves move
+/// to ~/MacWin Steam Games first. Everything else goes to the Trash. (The app removes itself afterwards.) A wrapper MacWin didn't make
 /// stays where it is, games and all, unless the person chooses `removeCustomWrapper`; Sikarugir's files stay
 /// either way, since they came with that wrapper, not from MacWin.
 @discardableResult
@@ -240,11 +285,11 @@ public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths 
     var keptAt: URL?
     // Games live in MacWin's wrapper's Steam, or in the Steam install a stopped Fresh Setup set aside.
     let ownWrapper = custom == nil || removeCustomWrapper ? wrapper : nil
-    let steams = [ownWrapper.map(sikarugirPrefixPath), keptWindowsSteam(paths)].compactMap { $0 }
-        .compactMap { findWindowsSteam($0)?.deletingLastPathComponent() }
-    if keepGames, !steams.isEmpty {
-        say("Moving your Steam games to \(keptGames.lastPathComponent)…")
-        for steam in steams { try moveSteamGames(from: steam / "steamapps", to: keptGames) }
+    let prefixes = [ownWrapper.map(sikarugirPrefixPath), keptWindowsSteam(paths)].compactMap { $0 }
+        .filter { findWindowsSteam($0) != nil }
+    if keepGames, !prefixes.isEmpty {
+        say("Moving your Steam games and saves to \(keptGames.lastPathComponent)…")
+        for prefix in prefixes { try keepGamesAndSaves(from: prefix, to: keptGames) }
         keptAt = keptGames
     }
     say("Moving MacWin's files to the Trash…")

@@ -849,20 +849,25 @@ struct LibraryItem: Identifiable, Equatable {
         setupLines = ["Fresh setup" + (keepSteam ? ", keeping your Windows Steam and games" : ", reinstalling Steam")]
         func say(_ line: String) { DispatchQueue.main.async { self.setupLines.append(tildePaths(line)) } }
         DispatchQueue.global().async {
+            var downloaded = false
             do {
-                let name = try prepareFreshSetup(prefixID: prefixID, paths: paths, keepSteam: keepSteam, say: say)
+                // Download first: if it fails, the old wrapper and files are still in place and still work.
                 var lastProgress = Date.distantPast
-                try downloadTestedSikarugirFiles { line in
+                let fresh = try downloadFreshTestedFiles { line in
                     // The download reports often; show a line about every two seconds.
-                    if line.hasPrefix("Downloading"), Date().timeIntervalSince(lastProgress) < 2 { return }
+                    if Date().timeIntervalSince(lastProgress) < 2 { return }
                     lastProgress = Date()
                     say(line)
                 }
+                downloaded = true
+                let name = try prepareFreshSetup(prefixID: prefixID, paths: paths, keepSteam: keepSteam, replacement: fresh, say: say)
                 DispatchQueue.main.async { self.refresh(); self.setUp(name: name, keepLines: true) }
             } catch {
                 DispatchQueue.main.async {
                     self.settingUp = false
-                    self.setupLines.append("Fresh setup stopped: \(error) Your Windows Steam install is kept; click Set Up to continue.")
+                    self.setupLines.append("Fresh setup stopped: \(error) " + (downloaded
+                        ? "Your Windows Steam install is kept; click Set Up to continue."
+                        : "Nothing was changed: your wrapper, Steam and games are as they were."))
                     self.refresh()
                 }
             }
@@ -898,7 +903,7 @@ struct LibraryItem: Identifiable, Equatable {
                 It holds Windows Steam, your sign-in and your games, and anything else you installed in it. \
                 It goes to the Trash with MacWin's files.
 
-                Keep your Steam games and they move to "MacWin Steam Games" in your home folder first.
+                Keep your Steam games and they move to "MacWin Steam Games" in your home folder first, with your saves and workshop items.
                 """
                 wrapperAlert.addButton(withTitle: "Remove, Keep My Games")
                 wrapperAlert.addButton(withTitle: "Cancel")
@@ -916,8 +921,8 @@ struct LibraryItem: Identifiable, Equatable {
             This removes Windows Steam's wrapper (Wine, its graphics layers and Steam), the Sikarugir files MacWin \
             downloaded, your Game Settings, logs, preferences and MacWin itself. Everything goes to the Trash.
 
-            Keep your Steam games and they move to "MacWin Steam Games" in your home folder; setting MacWin up again \
-            picks them back up, so you don't download them twice.
+            Keep your Steam games and they move to "MacWin Steam Games" in your home folder, with your saves and \
+            workshop items; setting MacWin up again puts them all back, so you don't download them twice.
             """
             alert.addButton(withTitle: "Uninstall, Keep My Games")
             alert.addButton(withTitle: "Cancel")
@@ -943,7 +948,7 @@ struct LibraryItem: Identifiable, Equatable {
                     let done = NSAlert()
                     done.messageText = "MacWin is uninstalled"
                     done.informativeText = (result.leftWrapper.map { "Your Windows Steam wrapper stays at \(tildePaths($0.path)). " } ?? "")
-                        + (result.keptGames.map { "Your Steam games are in \(tildePaths($0.path)). " } ?? "")
+                        + (result.keptGames.map { "Your Steam games and saves are in \(tildePaths($0.path)). " } ?? "")
                         + "Everything else is in the Trash until you empty it."
                     done.runModal()
                     NSApp.terminate(nil)

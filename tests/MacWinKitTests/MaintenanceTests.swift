@@ -69,6 +69,49 @@ import Testing
         #expect((prefix / "drive_c/Program Files (x86)/Steam/steamapps/common/MECCHA CHAMELEON/game.exe").exists && !kept.exists)
     }
 
+    @Test func uninstallKeepsSavesAndWorkshopItemsAndSetupPutsThemBack() throws {
+        let app = try wrapper()
+        let prefix = sikarugirPrefixPath(app), steam = "drive_c/Program Files (x86)/Steam"
+        let base = "Apps/MacWin.app/Contents/SharedSupport/prefix"
+        temp.write("\(base)/\(steam)/steamapps/workshop/appworkshop_4704690.acf", "w")
+        temp.write("\(base)/\(steam)/steamapps/workshop/content/4704690/1/map.dat", "m")
+        temp.write("\(base)/\(steam)/userdata/42/4704690/remote/save.sav", "cloud")
+        temp.write("\(base)/drive_c/users/Sikarugir/AppData/LocalLow/Studio/Game/save.json", "local")
+        // Wine's user folders link to each other and can link out of the prefix: links move as links, never followed.
+        temp.write("Outside/keep-me.txt", "mine")
+        try FileManager.default.createSymbolicLink(atPath: (prefix / "drive_c/users/xmora").path, withDestinationPath: "Sikarugir")
+        try FileManager.default.createSymbolicLink(atPath: (prefix / "drive_c/users/Sikarugir/Desktop").path, withDestinationPath: (temp.url / "Outside").path)
+        let kept = temp.url / "Kept Games"
+        _ = try uninstallMacWin(paths: temp.paths, keepGames: true, keptGames: kept, files: temp.url / "Sikarugir",
+                                wrappers: temp.url / "Apps", remove: delete, say: { _ in })
+        #expect((kept / "workshop/content/4704690/1/map.dat").exists && (kept / "Saves/Steam userdata/42/4704690/remote/save.sav").exists)
+        #expect((kept / "Saves/Windows users/Sikarugir/AppData/LocalLow/Studio/Game/save.json").exists)
+        #expect((temp.url / "Outside/keep-me.txt").exists)
+        // A new install that already has its own user folders and link: saves merge in, nothing is replaced.
+        let fresh = temp.mkdir("New/prefix")
+        temp.write("New/prefix/\(steam)/steam.exe")
+        temp.write("New/prefix/drive_c/users/Sikarugir/AppData/LocalLow/Studio/Game/settings.json", "new")
+        try FileManager.default.createSymbolicLink(atPath: (fresh / "drive_c/users/xmora").path, withDestinationPath: "Sikarugir")
+        #expect(try restoreKeptGames(into: fresh, from: kept) == 1)
+        let game = fresh / "drive_c/users/Sikarugir/AppData/LocalLow/Studio/Game"
+        #expect((game / "save.json").exists && (game / "settings.json").exists)
+        #expect((fresh / "\(steam)/steamapps/workshop/content/4704690/1/map.dat").exists)
+        #expect((fresh / "\(steam)/userdata/42/4704690/remote/save.sav").exists)
+        #expect(!kept.exists && (temp.url / "Outside/keep-me.txt").exists)
+    }
+
+    @Test func freshSetupPutsTheNewlyDownloadedFilesWhereTheOldOnesWere() throws {
+        _ = try wrapper()
+        let files = temp.url / "Sikarugir", staged = files / ".macwin-fresh"
+        let (oldTemplate, oldEngine) = testedFiles(files), (newTemplate, newEngine) = testedFiles(staged)
+        temp.write("Sikarugir/Template/\(oldTemplate.lastPathComponent)/x", "old"); temp.write("Sikarugir/Engines/\(oldEngine.lastPathComponent)", "old")
+        temp.write("Sikarugir/.macwin-fresh/Template/\(newTemplate.lastPathComponent)/x", "new")
+        temp.write("Sikarugir/.macwin-fresh/Engines/\(newEngine.lastPathComponent)", "new")
+        _ = try prepareFreshSetup(paths: temp.paths, keepSteam: true, files: files, replacement: staged, remove: delete, say: { _ in })
+        #expect(try String(contentsOf: oldTemplate / "x", encoding: .utf8) == "new")
+        #expect(try String(contentsOf: oldEngine, encoding: .utf8) == "new" && !staged.exists)
+    }
+
     @Test func uninstallKeepsGamesThatAStoppedFreshSetupSetAside() throws {
         _ = try wrapper()
         // Fresh Setup set Steam aside and moved the wrapper to the Trash, then stopped (no internet, say).
