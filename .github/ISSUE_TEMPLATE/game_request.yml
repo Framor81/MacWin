@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Search first.** If the game is already requested, give that issue a 👍 instead. The most-wanted games get tested first.
+        **Search first.** If the game is already requested, upvote that issue instead. The most-wanted games get tested first.
 
         **Anti-cheat:** games with anti-cheat (Easy Anti-Cheat, BattlEye, Vanguard, Ricochet and similar) almost never run under Wine on a Mac, so MacWin usually can't support them. Check the game's Steam store page before suggesting it.
 

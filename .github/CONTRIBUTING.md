@@ -3,7 +3,7 @@
 New here? The easiest ways to help:
 
 - **Add a game you own:** [Add a game](../docs/add-a-game.md) walks you through it in a few minutes, with no coding or file editing.
-- **Suggest a game** with the [game request form](https://github.com/Framor81/MacWin/issues/new?template=game_request.yml), or 👍 an existing request so the most-wanted games get tested first.
+- **Suggest a game** with the [game request form](https://github.com/Framor81/MacWin/issues/new?template=game_request.yml), or upvote an existing request so the most-wanted games get tested first.
 - **Test a game you own** and [file a compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
 - **Pick up a [good first issue](https://github.com/Framor81/MacWin/issues?q=is%3Aopen+label%3A%22good+first+issue%22).**
 - **Ask or share in [Discussions](https://github.com/Framor81/MacWin/discussions).**
