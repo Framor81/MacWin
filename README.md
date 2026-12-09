@@ -27,7 +27,7 @@ Free and open source. No virtual machine, no Windows license.
 4. **Sign in to Steam** with your own account, in Steam's own window.
 5. **Install a game** in Steam, then click **Play** in MacWin.
 
-Stuck? See the [setup guide](docs/isaac-setup.md).
+Stuck? See the [setup guide](docs/setup.md).
 
 <br clear="right">
 
@@ -68,6 +68,6 @@ MacWin doesn't include or host any of them; each keeps its own license. Thanks t
 
 ## More
 
-[Setup guide](docs/isaac-setup.md) · [Add a game](docs/add-a-game.md) · [Release notes](docs/releases/README.md) · [Contributing](.github/CONTRIBUTING.md) · [How it works](docs/architecture.md)
+[Setup guide](docs/setup.md) · [Add a game](docs/add-a-game.md) · [Release notes](docs/releases/README.md) · [Contributing](.github/CONTRIBUTING.md) · [How it works](docs/architecture.md)
 
 <sub>MacWin is a launcher: it includes no games and gets around no copy protection. Games run in the official Windows Steam client, signed in to your own account, and you need to own them. MIT licensed. Steam is a trademark of Valve Corporation; game names and art belong to their owners. Not affiliated with Valve, Apple, the Wine project, Sikarugir or any game publisher.</sub>

@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/Framor81/MacWin/discussions
     about: Ask for help, share a setup or suggest a feature.
   - name: Setup guide
-    url: https://github.com/Framor81/MacWin/blob/main/docs/isaac-setup.md
+    url: https://github.com/Framor81/MacWin/blob/main/docs/setup.md
     about: Step-by-step setup and fixes for common problems.
