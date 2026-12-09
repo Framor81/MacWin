@@ -28,7 +28,7 @@ enum SteamState: Equatable {
 
 /// How well a game runs, in the same four words everywhere: the cards, the game's page and Game Settings.
 enum Rating {
-    case works, worksWithTip, untested, broken
+    case works, worksWithTip, untested, antiCheat, broken
 
     init(_ profile: GameProfile?) {
         switch profile?.status?["rating"]?.string {
@@ -45,6 +45,7 @@ enum Rating {
         case .works: return "Works"
         case .worksWithTip: return "Works with a tip"
         case .untested: return "Untested"
+        case .antiCheat: return "Anti-cheat"
         case .broken: return "Doesn't work"
         }
     }
@@ -59,12 +60,16 @@ struct LibraryItem: Identifiable, Equatable {
     var hero: URL?
     var installDir: URL?
     var logo: URL?
+    /// Anti-cheat found in an untested game's folder, such as "Easy Anti-Cheat": it most likely won't start.
+    var antiCheat: String?
+    var lastPlayed: Date?
     var id: String { profile.id }
-    var rating: Rating { tested ? Rating(profile) : .untested }
+    var rating: Rating { tested ? Rating(profile) : antiCheat != nil ? .antiCheat : .untested }
 
     static func == (a: LibraryItem, b: LibraryItem) -> Bool {
         // Compare the whole profile too, so an edited profile shows up without a restart.
         a.id == b.id && a.installed == b.installed && a.cover == b.cover && a.installDir == b.installDir && a.hero == b.hero && a.logo == b.logo
+            && a.antiCheat == b.antiCheat && a.lastPlayed == b.lastPlayed
             && a.profile.toJSON() == b.profile.toJSON()
     }
 }
@@ -116,7 +121,12 @@ struct LibraryItem: Identifiable, Equatable {
     private var refreshing = false
     private var timer: Timer?
 
-    var selected: LibraryItem? { library.first { $0.id == selection } ?? library.first { $0.installed } ?? library.first }
+    /// The chosen game, or else the one played most recently.
+    var selected: LibraryItem? {
+        library.first { $0.id == selection }
+            ?? library.filter(\.installed).max { ($0.lastPlayed ?? .distantPast, $1.profile.name) < ($1.lastPlayed ?? .distantPast, $0.profile.name) }
+            ?? library.first
+    }
     var setupComplete: Bool { steamReady && sikarugir != .checking }
 
     init() {
@@ -189,16 +199,30 @@ struct LibraryItem: Identifiable, Equatable {
         if self[keyPath: key] != value { self[keyPath: key] = value }
     }
 
+    /// Anti-cheat per game folder, so the 3-second refresh doesn't search every game's files again. "" means none.
+    private let antiCheatFound = NSCache<NSURL, NSString>()
+
+    private func antiCheat(in dir: URL) -> String? {
+        if let known = antiCheatFound.object(forKey: dir as NSURL) { return known.length == 0 ? nil : known as String }
+        let found = detectAntiCheat(in: dir)
+        antiCheatFound.setObject((found ?? "") as NSString, forKey: dir as NSURL)
+        return found
+    }
+
     private func loadLibrary(_ prefix: URL) -> [LibraryItem] {
         let profiles = loadProfiles()
         let profiled = Set(profiles.map(\.primaryAppID))
         func item(_ profile: GameProfile, tested: Bool) -> LibraryItem {
             let id = profile.primaryAppID
             let app = try? appStatus(prefix: prefix, appID: id)
+            // Steam records when it started a game; MacWin also records its own Play clicks, for games started directly.
+            let played = [app?.manifest?.lastPlayed, UserDefaults.standard.object(forKey: "lastPlayed.\(profile.id)") as? Date].compactMap { $0 }.max()
             return LibraryItem(profile: profile, tested: tested, installed: app?.installed ?? false,
                                cover: artwork(prefix: prefix, appID: id, .cover), hero: artwork(prefix: prefix, appID: id, .hero),
                                installDir: app?.installDir,
-                               logo: artwork(prefix: prefix, appID: id, .logo))
+                               logo: artwork(prefix: prefix, appID: id, .logo),
+                               antiCheat: tested ? nil : app?.installDir.flatMap(antiCheat(in:)),
+                               lastPlayed: played)
         }
         let others = installedGames(prefix: prefix).filter { !profiled.contains($0.appID) }
             .map { item(untestedProfile(appID: $0.appID, name: $0.name), tested: false) }
@@ -233,6 +257,7 @@ struct LibraryItem: Identifiable, Equatable {
     /// `tryRenderer` starts the game with another graphics layer just this once, without saving it.
     func play(_ base: GameProfile, tryRenderer: String? = nil) {
         let game = tryRenderer.map { base.with(renderer: $0) } ?? base
+        UserDefaults.standard.set(Date(), forKey: "lastPlayed.\(game.id)")  // for Recently Played
         trying[game.id] = tryRenderer
         failure[game.id] = nil
         graphicsInUse[game.id] = nil
@@ -408,6 +433,28 @@ struct LibraryItem: Identifiable, Equatable {
     var showingUpdate = false
 
     /// Open a GitHub issue filled in with what helps diagnose a problem (personal details removed).
+    /// Suggest a Game: first a word about anti-cheat (the alert), then GitHub's request form.
+    var suggestion: Suggestion?
+    struct Suggestion: Identifiable {
+        let item: LibraryItem?
+        var id: String { item?.id ?? "" }
+    }
+
+    func suggestGame(_ item: LibraryItem? = nil) { suggestion = Suggestion(item: item) }
+
+    func openGameRequest(_ item: LibraryItem?) {
+        var fields = [("template", "game_request.yml")]
+        if let item {
+            let appID = item.profile.primaryAppID
+            fields += [("title", "[Request] \(item.profile.name)"),
+                       ("game", "\(item.profile.name), https://store.steampowered.com/app/\(appID)/")]
+            if let found = item.antiCheat { fields.append(("tried", "MacWin found \(found) in the game's folder.")) }
+        }
+        var url = URLComponents(string: repoURL + "/issues/new")!
+        url.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
+        NSWorkspace.shared.open(url.url!)
+    }
+
     func reportProblem(_ game: GameProfile?) {
         let prefixID = self.prefixID, paths = self.paths, steam = self.steam.label
         DispatchQueue.global().async {

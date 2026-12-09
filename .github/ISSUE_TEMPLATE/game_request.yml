@@ -1,0 +1,42 @@
+name: Suggest a game
+description: Ask for a game to be tested and supported in MacWin.
+title: "[Request] <game name>"
+labels: [game-request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Search first.** If the game is already requested, give that issue a 👍 instead. The most-wanted games get tested first.
+
+        **Anti-cheat:** games with anti-cheat (Easy Anti-Cheat, BattlEye, Vanguard, Ricochet and similar) almost never run under Wine on a Mac, so MacWin usually can't support them. Check the game's Steam store page before suggesting it.
+
+        Any game in your Steam library may already work: click **Play** in MacWin and try it. If it runs, share its settings with **Game Settings → Share…** instead.
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Its name and Steam store link (or app ID).
+      placeholder: "Lethal Company, https://store.steampowered.com/app/1966720/"
+    validations:
+      required: true
+  - type: dropdown
+    id: anticheat
+    attributes:
+      label: Does it use anti-cheat?
+      options:
+        - "No, as far as I know"
+        - "Yes, but only in online modes"
+        - "Yes"
+        - "Not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: Have you tried it in MacWin?
+      description: What happened? Leave blank if you haven't tried it.
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac (optional)
+      placeholder: "Apple M2, macOS 15.6"

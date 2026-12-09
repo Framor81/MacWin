@@ -6,6 +6,8 @@ public struct SteamAppManifest: Equatable {
     public let installDir: String
     public let stateFlags: String
     public let path: URL
+    /// When Steam last started the game, if ever.
+    public var lastPlayed: Date? = nil
 }
 
 public indirect enum ACFValue: Equatable {
@@ -95,7 +97,8 @@ public func loadAppManifest(_ url: URL) throws -> SteamAppManifest {
         name: state["name"]?.string ?? "",
         installDir: state["installdir"]?.string ?? "",
         stateFlags: state["StateFlags"]?.string ?? "",
-        path: url
+        path: url,
+        lastPlayed: state["LastPlayed"]?.string.flatMap(TimeInterval.init).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
     )
 }
 

@@ -42,6 +42,8 @@ Stuck? See the [setup guide](docs/setup.md).
 
 Every other game in your Steam library shows up too, marked **Untested**. Click Play to try it. If it doesn't start, open **Game Settings**, pick a different program or graphics mode, and share what worked so everyone gets it. [How to add a game](docs/add-a-game.md).
 
+Want a game supported? [Suggest it](https://github.com/Framor81/MacWin/issues/new?template=game_request.yml), or 👍 [an existing request](https://github.com/Framor81/MacWin/issues?q=is%3Aissue+is%3Aopen+label%3Agame-request+sort%3Areactions-%2B1-desc). Questions and ideas go in [Discussions](https://github.com/Framor81/MacWin/discussions).
+
 <img src="docs/media/readme-game-settings.jpg" alt="Game Settings for Lethal Company: program, graphics, launch options, Retina, Steam overlay, frame rate" width="420">
 
 ## Good to know
@@ -49,7 +51,7 @@ Every other game in your Steam library shows up too, marked **Untested**. Click 
 | | |
 | --- | --- |
 | **Not notarized** | Notarizing needs Apple's paid developer program, so macOS asks you to approve MacWin once. The source is all here, and you can [build it yourself](.github/CONTRIBUTING.md#building). |
-| **Anti-cheat** | Games with kernel anti-cheat (EAC or BattlEye in most modes, Vanguard) won't run. |
+| **Anti-cheat** | Games with anti-cheat (Easy Anti-Cheat, BattlEye, Vanguard) almost never run. MacWin labels them **Anti-cheat** in your Library. |
 | **Speed** | A bit slower than on Windows, and new games can stutter at first. The games above all play smoothly on an M4. |
 | **Controllers** | Not tested yet. Keyboard and mouse work. |
 | **Private** | No accounts or tracking. MacWin never sees your Steam password. |

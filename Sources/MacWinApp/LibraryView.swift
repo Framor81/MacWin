@@ -53,13 +53,26 @@ struct LibraryView: View {
     @State private var query = ""
     @State private var showOthers = false  // supported games you haven't installed, collapsed by default
     @State private var gridWidth: CGFloat = 0
+    @AppStorage("librarySort") private var sort = "recent"  // "recent" or "name"
     @FocusState private var gridFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func matches(_ item: LibraryItem) -> Bool {
         query.isEmpty || item.profile.name.localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespaces))
     }
-    private var installed: [LibraryItem] { model.library.filter { $0.installed && matches($0) } }
+    /// Recently played first (games never played after, by name), or by name.
+    private var installed: [LibraryItem] {
+        let games = model.library.filter { $0.installed && matches($0) }
+        guard sort == "recent" else { return games }
+        return games.sorted { a, b in
+            switch (a.lastPlayed, b.lastPlayed) {
+            case let (x?, y?): return x > y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.profile.name.localizedStandardCompare(b.profile.name) == .orderedAscending
+            }
+        }
+    }
     private var others: [LibraryItem] { model.library.filter { !$0.installed && matches($0) } }
 
     private func canPlay(_ item: LibraryItem) -> Bool {
@@ -170,6 +183,17 @@ struct LibraryView: View {
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .frame(width: 220)
                             .background(CardStyle(), in: RoundedRectangle(cornerRadius: 8))
+                            Menu {
+                                Picker("Sort by", selection: $sort) {
+                                    Text("Recently Played").tag("recent")
+                                    Text("Name").tag("name")
+                                }
+                                .pickerStyle(.inline)
+                            } label: {
+                                Label("Sort", systemImage: "arrow.up.arrow.down")
+                            }
+                            .menuStyle(.button).fixedSize()
+                            .help(sort == "recent" ? "Sorted by recently played" : "Sorted by name")
                             Button { model.addingGame = true } label: { Label("Add a Game", systemImage: "plus") }
                                 .help("Install another game you own from Steam")
                         }
@@ -187,6 +211,11 @@ struct LibraryView: View {
                         if !query.isEmpty && installed.isEmpty && others.isEmpty {
                             Text("No games match \u{201C}\(query)\u{201D}.").foregroundStyle(.secondary).padding(.vertical, 8)
                         }
+                        HStack(spacing: 4) {
+                            Text("Want a game tested and supported?").foregroundStyle(.secondary)
+                            Button("Suggest a Game") { model.suggestGame() }.buttonStyle(.link)
+                        }
+                        .font(.callout)
                         if !others.isEmpty {
                             DisclosureGroup(isExpanded: Binding(get: { showOthers || !query.isEmpty }, set: { showOthers = $0 })) {
                                 grid(others, proxy).padding(.top, 12)
@@ -315,6 +344,9 @@ struct Hero: View {
                             }
                         } else if let note = item.profile.notes.first {
                             Text(note).font(.callout).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                        } else if let found = item.antiCheat {
+                            Text("Uses \(found), which doesn't run on a Mac, so it most likely won't start. Some games only use it online.")
+                                .font(.callout).foregroundStyle(.white.opacity(0.85)).frame(maxWidth: 460, alignment: .leading)
                         } else if !item.tested {
                             Button { model.settingsItem = item } label: {
                                 Text("Not tested with MacWin yet. Click Play to try it; if it doesn't run, open **Game Settings…**")
@@ -461,6 +493,7 @@ struct GameMenu: View {
         if !item.profile.fixes.isEmpty { Button("Fixes…") { model.fixesGame = item.profile } }
         if item.installed { Button("Diagnose…") { model.diagnose(item) } }
         if item.installed { Button("Report a Problem…") { model.reportProblem(item.profile) } }
+        if !item.tested { Button("Ask for Support…") { model.suggestGame(item) } }
         // Stop Everything and Restart Steam act on every game, so they live in the Steam menu, not here.
     }
 }

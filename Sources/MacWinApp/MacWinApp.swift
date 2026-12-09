@@ -4,6 +4,7 @@ import SwiftUI
 let sikarugirReleases = "https://github.com/Sikarugir-App"  // the project; Creator downloads come from its Creator repository
 let repoURL = "https://github.com/Framor81/MacWin"
 let reportURL = repoURL + "/issues/new?template=compatibility.yml"
+let discussionsURL = repoURL + "/discussions"
 let accent = Color(red: 0.42, green: 0.45, blue: 1.0)
 
 enum Page: String, CaseIterable, Identifiable {
@@ -62,6 +63,8 @@ struct MacWinApp: App {
                 Button("Show Logs in Finder") { model.showLogs() }
                 Button("Report a Problem…") { model.reportProblem(nil) }
                 Button("Report a Result…") { model.open(reportURL) }
+                Button("Suggest a Game…") { model.suggestGame() }
+                Button("Feedback & Ideas…") { model.open(discussionsURL) }
                 Button("MacWin on GitHub") { model.open(repoURL) }
             }
         }
@@ -87,7 +90,18 @@ struct RootView: View {
         .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 240)
         .scrollContentBackground(colorScheme == .dark ? .hidden : .automatic)
         .background(colorScheme == .dark ? Navy.sidebar : Color.clear)
-        .safeAreaInset(edge: .bottom) { SteamStatusCard(model: model).padding(12) }
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+                Button { model.open(discussionsURL) } label: {
+                    Label("Feedback & Ideas", systemImage: "bubble.left.and.bubble.right")
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary).padding(.horizontal, 10)
+                .help("Ask questions, share ideas and tell us how MacWin works for you, on GitHub Discussions")
+                SteamStatusCard(model: model)
+            }
+            .padding(12)
+        }
     }
 
     @ViewBuilder var page: some View {
@@ -120,6 +134,17 @@ struct RootView: View {
         } message: {
             Text("Wine can get stuck, for example after a game closes badly. Restarting it quits Steam and any games, then opens Steam again. Then click Play.")
         }
+        .alert(suggestTitle, isPresented: Binding(get: { model.suggestion != nil }, set: { if !$0 { model.suggestion = nil } }),
+               presenting: model.suggestion) { suggestion in
+            Button(suggestion.item?.antiCheat == nil ? "Suggest" : "Suggest Anyway") { model.openGameRequest(suggestion.item) }
+            Button("Cancel", role: .cancel) {}
+        } message: { suggestion in
+            if let item = suggestion.item, let found = item.antiCheat {
+                Text("Anti-cheat doesn't run under Wine on a Mac, so \(item.profile.name) most likely can't be supported. Ask anyway if it only uses \(found) online.")
+            } else {
+                Text("Games with anti-cheat, such as Easy Anti-Cheat, BattlEye or Vanguard, almost never run on a Mac, so MacWin can't support them. Check the game's Steam page first. Your request opens on GitHub, where others can vote for it.")
+            }
+        }
         .sheet(isPresented: Binding(get: { model.showingUpdate }, set: { model.showingUpdate = $0 })) {
             UpdateSheet(model: model).background(SurfaceStyle())
         }
@@ -135,6 +160,14 @@ struct RootView: View {
         .sheet(item: Binding(get: { model.fixesGame.map(FixesSheet.Item.init) }, set: { model.fixesGame = $0?.profile })) { item in
             FixesSheet(profile: item.profile, prefixID: model.prefixID).background(SurfaceStyle())
         }
+    }
+}
+
+extension RootView {
+    var suggestTitle: String {
+        guard let item = model.suggestion?.item else { return "Suggest a game" }
+        if let found = item.antiCheat { return "\(item.profile.name) uses \(found)" }
+        return "Ask for \(item.profile.name) to be supported?"
     }
 }
 
@@ -220,7 +253,7 @@ extension Rating {
         case .works: return .green
         case .worksWithTip: return .teal
         case .untested: return .orange
-        case .broken: return .red
+        case .antiCheat, .broken: return .red
         }
     }
 }
