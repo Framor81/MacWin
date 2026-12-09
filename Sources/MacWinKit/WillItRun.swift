@@ -23,7 +23,36 @@ public enum Verdict: Equatable {
     case works(tip: String?)        // tested in MacWin
     case doesntWork(note: String?)  // tested, and it doesn't run
     case antiCheat([String])        // ships anti-cheat: almost never runs
-    case untested
+    case untested(Outlook?)         // not tested; the outlook guesses from the store details, when they loaded
+}
+
+/// For an untested game: a guess at its chances, and the reasons, from what its store page says.
+public struct Outlook: Equatable {
+    public enum Chance: Equatable { case good, fair, poor }
+    public let chance: Chance
+    public let reasons: [String]
+}
+
+/// What the Steam store says about a game that matters for running it in MacWin.
+public struct GameDetails: Equatable {
+    public var type: String              // "game", "dlc", "music", "demo"…
+    public var isFree = false
+    public var singlePlayer = false
+    public var onlinePvP = false
+    public var launcher: String?         // another company's launcher the game needs, such as "the EA app"
+    public var directX: Int?
+    public var antiCheat: [String] = []  // named on the store page, for games not on AreWeAntiCheatYet's list
+
+    public init(type: String, isFree: Bool = false, singlePlayer: Bool = false, onlinePvP: Bool = false, launcher: String? = nil,
+                directX: Int? = nil, antiCheat: [String] = []) {
+        self.antiCheat = antiCheat
+        self.type = type
+        self.isFree = isFree
+        self.singlePlayer = singlePlayer
+        self.onlinePvP = onlinePvP
+        self.launcher = launcher
+        self.directX = directX
+    }
 }
 
 public let storeSearchURL = "https://store.steampowered.com/api/storesearch/"
@@ -80,7 +109,7 @@ public func parseAntiCheatList(_ data: Data) -> [Int: [String]] {
 
 /// What MacWin can say about a game before you buy it. A tested profile wins over the anti-cheat list,
 /// since some games only use anti-cheat online.
-public func verdict(for game: StoreGame, profiles: [GameProfile], antiCheat: [Int: [String]]) -> Verdict {
+public func verdict(for game: StoreGame, profiles: [GameProfile], antiCheat: [Int: [String]], details: GameDetails? = nil) -> Verdict {
     if game.hasMacVersion { return .macVersion }
     if let profile = profiles.first(where: { $0.steamAppIDs.contains { $0.1 == game.id } }) {
         switch profile.status?["rating"]?.string {
@@ -90,21 +119,73 @@ public func verdict(for game: StoreGame, profiles: [GameProfile], antiCheat: [In
         }
     }
     if let names = antiCheat[game.id] { return .antiCheat(names) }
-    return .untested
+    if let named = details?.antiCheat, !named.isEmpty { return .antiCheat(named) }
+    return .untested(details.map(outlook))
 }
 
-/// Results that might be DLC: their name starts with another result's name, like "ELDEN RING Shadow of the Erdtree".
-/// Only these need a second look, since the store search doesn't say what's a game and what's DLC.
-public func possibleDLC(_ games: [StoreGame]) -> [StoreGame] {
-    games.filter { game in games.contains { $0.id != game.id && game.name.lowercased().hasPrefix($0.name.lowercased() + " ") } }
+/// A guess for an untested game. Single-player games with no extra launcher run most often; games that need
+/// another company's launcher rarely do; online PvP games often carry anti-cheat not yet on the list.
+public func outlook(_ game: GameDetails) -> Outlook {
+    var reasons: [String] = []
+    var chance = Outlook.Chance.fair
+    if let launcher = game.launcher {
+        chance = .poor
+        reasons.append("Needs \(launcher) too, and other launchers rarely run under Wine.")
+    } else if game.onlinePvP && game.isFree {
+        chance = .poor
+        reasons.append("Free online PvP games nearly always use anti-cheat.")
+    } else if game.onlinePvP {
+        reasons.append(game.singlePlayer ? "Online PvP often brings anti-cheat; single-player has a better chance."
+                                         : "Online PvP games often use anti-cheat that isn't on the list yet.")
+    } else if game.singlePlayer {
+        chance = .good
+        reasons.append("Single-player games like this run most often.")
+    }
+    switch game.directX {
+    case let version? where version >= 12: reasons.append("Uses DirectX 12, which MacWin's D3DMetal supports.")
+    case let version? where version >= 9: reasons.append("Uses DirectX \(version), which runs well under Wine.")
+    default: break
+    }
+    if game.isFree && chance != .poor { reasons.append("It's free, so trying it costs nothing.") }
+    return Outlook(chance: chance, reasons: reasons)
 }
 
-public func appDetailsURL(_ appID: Int) -> URL {
-    URL(string: "https://store.steampowered.com/api/appdetails?appids=\(appID)&filters=basic")!
+/// Store details for one game; the store's search can't say what's DLC or a soundtrack.
+public func gameDetailsURL(_ appID: Int) -> URL {
+    URL(string: "https://store.steampowered.com/api/appdetails?appids=\(appID)&filters=basic,categories&l=english")!
 }
 
-/// "game", "dlc", "music"… from an app-details answer.
-public func appType(_ data: Data) -> String? {
-    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-    return json.values.lazy.compactMap { (($0 as? [String: Any])?["data"] as? [String: Any])?["type"] as? String }.first
+public func parseGameDetails(_ data: Data) -> GameDetails? {
+    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let game = json.values.lazy.compactMap({ ($0 as? [String: Any])?["data"] as? [String: Any] }).first,
+          let type = game["type"] as? String else { return nil }
+    let categories = Set((game["categories"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? Int })
+    let notices = [game["drm_notice"], game["ext_user_account_notice"], game["legal_notice"]].compactMap { $0 as? String }.joined(separator: " ")
+    let requirements = notices + " " + ((game["pc_requirements"] as? [String: Any])?["minimum"] as? String ?? "")
+    let text = requirements + " " + (game["detailed_description"] as? String ?? "")
+    // Anti-cheat the store page names. Words that are also ordinary words (a vanguard, a javelin) count only
+    // next to "anti-cheat". Secure Boot or TPM in the requirements means kernel anti-cheat.
+    var named: [String] = []
+    func note(_ pattern: String, in source: String, _ name: String) {
+        if source.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil, !named.contains(name) { named.append(name) }
+    }
+    note(#"easy ?anti-?cheat"#, in: text, "Easy Anti-Cheat")
+    note(#"battleye"#, in: text, "BattlEye")
+    note(#"riot vanguard|vanguard anti-?cheat"#, in: text, "Vanguard")
+    note(#"javelin anti-?cheat"#, in: text, "Javelin anti-cheat")
+    note(#"ricochet anti-?cheat"#, in: text, "Ricochet")
+    note(#"nprotect|gameguard"#, in: text, "nProtect GameGuard")
+    note(#"secure boot"#, in: requirements, "kernel anti-cheat (it needs Secure Boot)")
+    note(#"tpm ?2"#, in: requirements, "kernel anti-cheat (it needs TPM 2.0)")
+    let launchers = [("EA app", "the EA app"), ("EA Account", "the EA app"), ("Ubisoft", "Ubisoft Connect"),
+                     ("Rockstar", "the Rockstar Games Launcher"), ("Battle.net", "Battle.net")]
+    let minimum = ((game["pc_requirements"] as? [String: Any])?["minimum"] as? String ?? "")
+        .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+    var directX: Int?
+    if let range = minimum.range(of: #"DirectX\D{0,12}?(\d+)"#, options: .regularExpression) {
+        directX = Int(minimum[range].components(separatedBy: CharacterSet.decimalDigits.inverted).first { !$0.isEmpty } ?? "")
+    }
+    return GameDetails(type: type, isFree: game["is_free"] as? Bool ?? false,
+                       singlePlayer: categories.contains(2), onlinePvP: categories.contains(36) || categories.contains(49),
+                       launcher: launchers.first { notices.localizedCaseInsensitiveContains($0.0) }?.1, directX: directX, antiCheat: named)
 }

@@ -16,6 +16,7 @@ struct WillItRunView: View {
     @State private var results: [Result] = []
     @State private var searching = false
     @State private var searched = ""  // the query the results are for
+    @State private var known: [Int: GameDetails] = [:]  // store details already fetched, by app ID
     @State private var problem: String?
     @State private var antiCheat: [Int: [String]]?
     @FocusState private var focused: Bool
@@ -65,7 +66,7 @@ struct WillItRunView: View {
                 }
                 .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: results.map(\.id))
 
-                Text("Results come from the Steam store, MacWin's tested games and [AreWeAntiCheatYet](https://areweanticheatyet.com)'s list of games with anti-cheat. Steam refunds a game if you ask within 14 days of buying it and have played it for less than 2 hours.")
+                Text("**Good chance**, **Maybe** and **Unlikely** are guesses for games nobody has tested in MacWin yet, from what their store page says. Results come from the Steam store, MacWin's tested games and [AreWeAntiCheatYet](https://areweanticheatyet.com)'s list of games with anti-cheat. Steam refunds a game if you ask within 14 days of buying it and have played it for less than 2 hours.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(32)
@@ -91,21 +92,22 @@ struct WillItRunView: View {
                 antiCheat = (try? await URLSession.shared.data(from: antiCheatListURL)).map { parseAntiCheatList($0.0) } ?? [:]
             }
             guard !Task.isCancelled else { return }
-            var games = Array(parseStoreAnswer(data).prefix(8))
-            // Leave out DLC: it isn't something to check on its own, and it follows its game anyway.
-            let dlc = await withTaskGroup(of: Int?.self) { group in
-                for game in possibleDLC(games) {
-                    group.addTask {
-                        guard let (data, _) = try? await URLSession.shared.data(from: appDetailsURL(game.id)) else { return nil }
-                        return appType(data) == "dlc" ? game.id : nil
-                    }
+            // Soundtracks are easy to spot by name; anything else that isn't a game shows up in its store details.
+            let found = parseStoreAnswer(data).filter { !$0.name.localizedCaseInsensitiveContains("soundtrack") }.prefix(10)
+            let missing = found.map(\.id).filter { known[$0] == nil }
+            let fetched = await withTaskGroup(of: (Int, GameDetails?).self) { group in
+                for id in missing {
+                    group.addTask { (id, (try? await URLSession.shared.data(from: gameDetailsURL(id))).flatMap { parseGameDetails($0.0) }) }
                 }
-                return await group.reduce(into: Set<Int>()) { if let id = $1 { $0.insert(id) } }
+                return await group.reduce(into: [Int: GameDetails]()) { if let details = $1.1 { $0[$1.0] = details } }
             }
-            games.removeAll { dlc.contains($0.id) }
+            known.merge(fetched) { $1 }
             guard !Task.isCancelled else { return }
             let profiles = loadProfiles()
-            results = games.map { Result(game: $0, verdict: verdict(for: $0, profiles: profiles, antiCheat: antiCheat ?? [:])) }
+            // Only games: no DLC, soundtracks, demos or videos. A game whose details didn't load still shows.
+            results = found.filter { (known[$0.id]?.type ?? "game") == "game" }.prefix(8).map {
+                Result(game: $0, verdict: verdict(for: $0, profiles: profiles, antiCheat: antiCheat ?? [:], details: known[$0.id]))
+            }
             searched = query
             problem = nil
         } catch {
@@ -160,7 +162,13 @@ private struct ResultRow: View {
         case .works(let tip): return tip == nil ? "Works" : "Works with a tip"
         case .doesntWork: return "Doesn't work"
         case .antiCheat: return "Anti-cheat"
-        case .untested: return "Untested"
+        case .untested(let outlook):
+            switch outlook?.chance {
+            case .good?: return "Good chance"
+            case .poor?: return "Unlikely"
+            case .fair?: return "Maybe"
+            case nil: return "Untested"
+            }
         }
     }
 
@@ -169,7 +177,12 @@ private struct ResultRow: View {
         case .macVersion: return .blue
         case .works(let tip): return tip == nil ? .green : .teal
         case .doesntWork, .antiCheat: return .red
-        case .untested: return .orange
+        case .untested(let outlook):
+            switch outlook?.chance {
+            case .good?: return .teal
+            case .poor?: return .red
+            case .fair?, nil: return .orange
+            }
         }
     }
 
@@ -182,9 +195,10 @@ private struct ResultRow: View {
         case .doesntWork(let note):
             return "Tested in MacWin, and it doesn't run yet." + (note.map { " \($0)" } ?? "")
         case .antiCheat(let names):
-            return "Uses \(names.joined(separator: " and ")). Anti-cheat almost never runs on a Mac, so expect it not to start, except perhaps offline."
-        case .untested:
-            return "Not tested in MacWin yet. Many Windows games run; if this one doesn't, you can ask Steam for a refund."
+            return "Uses \(names.joined(separator: " and ")), which \(names.count == 1 ? "doesn't" : "don't") run on a Mac."
+        case .untested(let outlook):
+            let reasons = outlook?.reasons ?? []
+            return reasons.isEmpty ? "Not tested in MacWin yet. Many Windows games run." : reasons.joined(separator: " ")
         }
     }
 }
