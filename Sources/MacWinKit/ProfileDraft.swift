@@ -5,7 +5,7 @@ import Foundation
 /// so nobody has to write JSON by hand.
 public struct ProfileDraft: Equatable {
     public enum Result: String, CaseIterable {
-        case notTested = "Not tested yet", works = "Works", worksWithTip = "Works with a tip", broken = "Doesn't work"
+        case notTested = "Untested", works = "Works", worksWithTip = "Works with a tip", broken = "Doesn't work"
 
         var rating: String {
             switch self {

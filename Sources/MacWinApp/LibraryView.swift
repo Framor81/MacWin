@@ -18,6 +18,7 @@ struct LibraryView: View {
     let goToSetup: () -> Void
     @State private var query = ""
     @State private var showOthers = false  // supported games you haven't installed, collapsed by default
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func matches(_ item: LibraryItem) -> Bool {
         query.isEmpty || item.profile.name.localizedCaseInsensitiveContains(query.trimmingCharacters(in: .whitespaces))
@@ -25,20 +26,44 @@ struct LibraryView: View {
     private var installed: [LibraryItem] { model.library.filter { $0.installed && matches($0) } }
     private var others: [LibraryItem] { model.library.filter { !$0.installed && matches($0) } }
 
-    private func grid(_ items: [LibraryItem]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
-            ForEach(items) { item in
-                CoverCard(item: item, selected: item.id == model.selected?.id, running: model.running[item.id] != nil,
-                          starting: model.launching[item.id] != nil || (model.busy.contains(item.id) && model.running[item.id] == nil))
-                    .onTapGesture { model.selection = item.id }
-                    .onTapGesture(count: 2) { if item.installed && model.running[item.id] == nil && model.launching[item.id] == nil { model.play(item.profile) } }
-                    .contextMenu { GameMenu(model: model, item: item) }
-            }
+    private func canPlay(_ item: LibraryItem) -> Bool {
+        item.installed && model.running[item.id] == nil && model.launching[item.id] == nil && !model.busy.contains(item.id)
+    }
+
+    /// Pick a game: its page slides into view at the top, where Play is.
+    private func select(_ item: LibraryItem, _ proxy: ScrollViewProxy) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+            model.selection = item.id
+            proxy.scrollTo("hero", anchor: .top)
         }
     }
 
+    private func grid(_ items: [LibraryItem], _ proxy: ScrollViewProxy) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
+            ForEach(items) { item in
+                let running = model.running[item.id] != nil
+                Button { select(item, proxy) } label: {
+                    CoverCard(item: item, selected: item.id == model.selected?.id, running: running,
+                              starting: model.launching[item.id] != nil || (model.busy.contains(item.id) && !running),
+                              play: canPlay(item) ? { select(item, proxy); model.play(item.profile) } : nil)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(item.profile.name), \(item.rating.label)\(running ? ", running" : "")\(item.installed ? "" : ", not installed")")
+                .accessibilityAddTraits(item.id == model.selected?.id ? .isSelected : [])
+                .accessibilityAction(named: "Play") { if canPlay(item) { model.play(item.profile) } }
+                .contextMenu { GameMenu(model: model, item: item) }
+                .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
+            }
+        }
+        // A game finishing its install in Steam arrives in the grid instead of popping in.
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: items.map(\.id))
+    }
+
     var body: some View {
-        if !model.steamReady {
+        if !model.loaded {
+            // The first status check takes a moment; don't flash "Set up Windows Steam first" at people who have.
+            ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity).background(SurfaceStyle())
+        } else if !model.steamReady {
             ContentUnavailableView {
                 Label("Set up Windows Steam first", systemImage: "gamecontroller")
             } description: {
@@ -47,9 +72,14 @@ struct LibraryView: View {
                 Button("Go to Setup", action: goToSetup).buttonStyle(.borderedProminent)
             }
         } else {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    if let game = model.selected { Hero(model: model, item: game) }
+                    // With nothing installed, the empty state below is the page: no game you may not own up top.
+                    if let game = model.selected, model.library.contains(where: \.installed) {
+                        ZStack { Hero(model: model, item: game).id(game.id).transition(.opacity) }  // cross-fades between games
+                            .id("hero")
+                    }
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(model.profileProblems, id: \.file) { problem in
                             HStack(alignment: .top, spacing: 10) {
@@ -92,13 +122,13 @@ struct LibraryView: View {
                             }
                             .padding(.vertical, 12)
                         }
-                        grid(installed)
+                        grid(installed, proxy)
                         if !query.isEmpty && installed.isEmpty && others.isEmpty {
                             Text("No games match \u{201C}\(query)\u{201D}.").foregroundStyle(.secondary).padding(.vertical, 8)
                         }
                         if !others.isEmpty {
                             DisclosureGroup(isExpanded: Binding(get: { showOthers || !query.isEmpty }, set: { showOthers = $0 })) {
-                                grid(others).padding(.top, 12)
+                                grid(others, proxy).padding(.top, 12)
                             } label: {
                                 HStack(spacing: 8) {
                                     Text("Other supported games").font(.headline)
@@ -116,6 +146,7 @@ struct LibraryView: View {
             }
             .ignoresSafeArea(edges: .top)
             .background(SurfaceStyle())
+            }
         }
     }
 }
@@ -149,7 +180,7 @@ struct Hero: View {
                 HStack(spacing: 12) {
                     if model.running[item.id] != nil {
                         Button { model.stop(item.profile) } label: {
-                            Label("Stop", systemImage: "stop.fill").font(.title3.weight(.semibold)).padding(.horizontal, 22).padding(.vertical, 6)
+                            Label("Stop", systemImage: "stop.fill").font(.title3.weight(.semibold)).frame(minWidth: 110).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
                         .disabled(model.busy.contains(item.id) || model.stopping.contains(item.id))
@@ -159,12 +190,12 @@ struct Hero: View {
                                 ProgressView().controlSize(.small).tint(.white)
                                 Text("Starting…").font(.title3.weight(.semibold))
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 6)
+                            .frame(minWidth: 110).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent).tint(.green.opacity(0.7)).controlSize(.large).disabled(true)
                     } else if item.installed {
                         Button { model.play(item.profile) } label: {
-                            Label("Play", systemImage: "play.fill").font(.title3.weight(.semibold)).padding(.horizontal, 22).padding(.vertical, 6)
+                            Label("Play", systemImage: "play.fill").font(.title3.weight(.semibold)).frame(minWidth: 110).padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent).tint(.green).controlSize(.large)
                         .disabled(model.busy.contains(item.id))
@@ -176,9 +207,10 @@ struct Hero: View {
                     }
                     Menu { GameMenu(model: model, item: item) } label: { Image(systemName: "ellipsis") }
                         .menuStyle(.button).menuIndicator(.hidden).controlSize(.large).fixedSize()
+                        .help("More for \(item.profile.name)").accessibilityLabel("More actions for \(item.profile.name)")
                     if model.busy.contains(item.id), !model.stopping.contains(item.id) { ProgressView().controlSize(.small).tint(.white) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Pill(text: item.ratingLabel, color: item.rating.color, onDark: true)
+                        Pill(text: item.rating.label, color: item.rating.color, onDark: true)
                         if let warning = model.graphicsWarning[item.id] {
                             Label(warning, systemImage: "exclamationmark.triangle.fill")
                                 .font(.callout).foregroundStyle(.orange).lineLimit(3).frame(maxWidth: 420, alignment: .leading)
@@ -205,7 +237,7 @@ struct Hero: View {
                             TimelineView(.periodic(from: .now, by: 5)) { context in
                                 if context.date.timeIntervalSince(started) > 40 {
                                     Button { model.restartWine() } label: {
-                                        Text("Still not starting? **Restart Wine**").font(.callout).foregroundStyle(.white.opacity(0.85))
+                                        Text("Still not starting? **Restart Steam**").font(.callout).foregroundStyle(.white.opacity(0.85))
                                     }
                                     .buttonStyle(.plain)
                                 } else {
@@ -216,7 +248,8 @@ struct Hero: View {
                             Text(note).font(.callout).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
                         } else if !item.tested {
                             Button { model.settingsItem = item } label: {
-                                Text("Not tested yet. Doesn't run well? **Game Settings…**").font(.callout).foregroundStyle(.white.opacity(0.85))
+                                Text("Not tested with MacWin yet. Click Play to try it; if it doesn't run, open **Game Settings…**")
+                                    .font(.callout).foregroundStyle(.white.opacity(0.85))
                             }
                             .buttonStyle(.plain)
                         }
@@ -224,9 +257,19 @@ struct Hero: View {
                 }
             }
             .padding(28)
+            // Play → Starting… → Stop, and the line under the rating, change smoothly rather than jump.
+            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: phase)
         }
         .frame(height: 320)
         .clipped()
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// What the game is doing, for animating between states (not on every refresh).
+    private var phase: [Bool] {
+        [model.running[item.id] != nil, model.launching[item.id] != nil, model.stopping.contains(item.id),
+         model.failure[item.id] != nil, model.busy.contains(item.id)]
     }
 
     /// "Running on D3DMetal" once the graphics check has looked.
@@ -250,10 +293,10 @@ struct FailureHelp: View {
             Label(message, systemImage: "exclamationmark.triangle.fill").font(.callout.weight(.medium)).foregroundStyle(.orange)
                 .frame(maxWidth: 460, alignment: .leading)
             HStack(spacing: 8) {
-                Button("Restart Wine") { model.failure[item.id] = nil; model.restartWine() }
+                Button("Restart Steam") { model.failure[item.id] = nil; model.restartWine() }
                     .help("Quits Steam and every game, then opens Steam again. Then click Play.")
-                Button("Try \(GraphicsInUse(renderer: other).rawValue)") { model.play(item.profile, tryRenderer: other) }
-                    .help("Starts the game once with another graphics layer, without changing its settings")
+                Button("Try Another Graphics Mode") { model.play(item.profile, tryRenderer: other) }
+                    .help("Starts the game once with \(GraphicsInUse(renderer: other).rawValue) instead, without changing its settings")
                 Button("Diagnose…") { model.diagnose(item) }
                 Button("Dismiss") { model.failure[item.id] = nil }.buttonStyle(.plain).foregroundStyle(.white.opacity(0.7))
             }
@@ -267,7 +310,10 @@ struct CoverCard: View {
     let selected: Bool
     var running = false
     var starting = false
+    /// Set when the game can start now: a play button shows over the cover on hover.
+    var play: (() -> Void)?
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -286,17 +332,34 @@ struct CoverCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .saturation(item.installed ? 1 : 0)
                 .opacity(item.installed ? 1 : 0.55)
-                if !item.installed { Pill(text: "Not installed", color: .black, onDark: true).padding(8) }
-                if running { Pill(text: "● Running", color: .green, onDark: true).padding(8) }
-                else if starting { Pill(text: "Starting…", color: .blue, onDark: true).padding(8) }
+                Group {
+                    if !item.installed { Pill(text: "Not installed", color: .black, onDark: true) }
+                    if running { Pill(text: "Running", color: .green, onDark: true, dot: true) }
+                    else if starting { Pill(text: "Starting…", color: .blue, onDark: true) }
+                }
+                .padding(8)
+                .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.9, anchor: .topLeading)))
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if hovering, let play {
+                    Button(action: play) {
+                        Image(systemName: "play.fill").font(.title3.weight(.bold)).foregroundStyle(.white)
+                            .frame(width: 44, height: 44).background(.green, in: Circle())
+                            .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+                    }
+                    .buttonStyle(.plain).help("Play \(item.profile.name)").padding(10)
+                    .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.8)))
+                }
             }
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? accent : .clear, lineWidth: 3))
             .shadow(color: .black.opacity(hovering ? 0.35 : 0.18), radius: hovering ? 12 : 5, y: hovering ? 6 : 3)
-            .scaleEffect(hovering ? 1.03 : 1)
+            .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.8), value: hovering)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: [running, starting])
 
             Text(item.profile.name).font(.callout.weight(.medium)).lineLimit(1)
-            Pill(text: item.tested ? item.ratingLabel : "Untested", color: item.rating.color)
+            Pill(text: item.rating.label, color: item.rating.color)
+                .help(item.profile.notes.first ?? "")
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
@@ -321,9 +384,7 @@ struct GameMenu: View {
         if !item.profile.fixes.isEmpty { Button("Fixes…") { model.fixesGame = item.profile } }
         if item.installed { Button("Diagnose…") { model.diagnose(item) } }
         if item.installed { Button("Report a Problem…") { model.reportProblem(item.profile) } }
-        Divider()
-        Button("Stop Everything") { model.stopEverything() }.disabled(model.wineAction != nil)
-        Button("Restart Wine") { model.restartWine() }.disabled(model.wineAction != nil)
+        // Stop Everything and Restart Steam act on every game, so they live in the Steam menu, not here.
     }
 }
 

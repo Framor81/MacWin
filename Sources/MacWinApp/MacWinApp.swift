@@ -49,7 +49,7 @@ struct MacWinApp: App {
                 Button("Open Windows Steam") { model.openSteamWindow() }.disabled(!model.steamReady)
                 Button("Stop Everything") { model.stopEverything() }.keyboardShortcut(".", modifiers: .command)
                     .disabled(model.wineAction != nil)
-                Button("Restart Wine") { model.restartWine() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Restart Steam") { model.restartWine() }.keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(!model.steamReady || model.wineAction != nil)
                 Divider()
                 Button("Use Existing Wrapper…") { model.useExistingWrapper() }
@@ -114,7 +114,7 @@ struct RootView: View {
         }
         .alert("\(model.stuckGame?.profile.name ?? "The game") didn't start",
                isPresented: Binding(get: { model.stuckGame != nil }, set: { if !$0 { model.stuckGame = nil } })) {
-            Button("Restart Wine") { model.stuckGame = nil; model.restartWine() }
+            Button("Restart Steam") { model.stuckGame = nil; model.restartWine() }
             Button("Report a Problem") { let game = model.stuckGame?.profile; model.stuckGame = nil; model.reportProblem(game) }
             Button("Not Now", role: .cancel) { model.stuckGame = nil }
         } message: {
@@ -165,6 +165,7 @@ struct SteamStatusCard: View {
             HStack(spacing: 8) {
                 Circle().fill(color).frame(width: 8, height: 8)
                     .shadow(color: color.opacity(0.8), radius: model.steam == .signedIn ? 4 : 0)
+                    .animation(.easeInOut(duration: 0.3), value: model.steam)
                 Text(model.steam.label).font(.callout.weight(.semibold))
             }
             if let action = model.wineAction {
@@ -190,12 +191,26 @@ struct SteamStatusCard: View {
 struct Pill: View {
     let text: String
     var color: Color = .secondary
-    var onDark = false  // over artwork: solid fill, white text
+    var onDark = false  // over artwork: a dark glass capsule, so white text stays readable on any art
+    var dot = false     // a colored dot before the text, e.g. "● Running" (VoiceOver reads only the text)
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Text(text).font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-            .foregroundStyle(onDark ? .white : color)
-            .background(onDark ? color.opacity(0.75) : color.opacity(0.15), in: Capsule())
+        HStack(spacing: 5) {
+            if dot { Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true) }
+            Text(text)
+        }
+        .font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3)
+        // On light backgrounds a light green on pale green is hard to read, so the text is darkened there.
+        .foregroundStyle(onDark ? .white : color)
+        .brightness(onDark || scheme == .dark ? 0 : -0.3)
+        .background {
+            if onDark {
+                Capsule().fill(.black.opacity(0.55)).overlay(Capsule().strokeBorder(color.opacity(0.9), lineWidth: 1.5))
+            } else {
+                Capsule().fill(color.opacity(0.15))
+            }
+        }
     }
 }
 
@@ -203,9 +218,9 @@ extension Rating {
     var color: Color {
         switch self {
         case .works: return .green
-        case .tweaks: return .teal
+        case .worksWithTip: return .teal
         case .untested: return .orange
-        case .unknown: return .yellow
+        case .broken: return .red
         }
     }
 }

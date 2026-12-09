@@ -6,6 +6,7 @@ import Observation
 let startSteamEarlyKey = "startSteamWhenMacWinOpens"
 
 enum CheckState: Equatable {
+    var isOK: Bool { if case .ok = self { return true } else { return false } }
     case ok(String)
     case needed(String)
     case checking
@@ -25,24 +26,26 @@ enum SteamState: Equatable {
     }
 }
 
+/// How well a game runs, in the same four words everywhere: the cards, the game's page and Game Settings.
 enum Rating {
-    case works, tweaks, untested, unknown
+    case works, worksWithTip, untested, broken
 
     init(_ profile: GameProfile?) {
         switch profile?.status?["rating"]?.string {
-        case nil: self = profile == nil ? .untested : .unknown
         case "works": self = .works
-        case "tweaks-required": self = .tweaks
-        default: self = .unknown
+        // MacWin applies a game's settings itself, so only a tip players must follow is worth a different word.
+        case "tweaks-required": self = profile?.notes.isEmpty == false ? .worksWithTip : .works
+        case "broken": self = .broken
+        default: self = .untested
         }
     }
 
     var label: String {
         switch self {
         case .works: return "Works"
-        case .tweaks: return "Works with MacWin's settings"
+        case .worksWithTip: return "Works with a tip"
         case .untested: return "Untested"
-        case .unknown: return "Experimental"
+        case .broken: return "Doesn't work"
         }
     }
 }
@@ -58,8 +61,6 @@ struct LibraryItem: Identifiable, Equatable {
     var logo: URL?
     var id: String { profile.id }
     var rating: Rating { tested ? Rating(profile) : .untested }
-    /// "Works, see tip" when a game works but players need to do something (its note says what).
-    var ratingLabel: String { rating == .tweaks && !profile.notes.isEmpty ? "Works, see tip" : rating.label }
 
     static func == (a: LibraryItem, b: LibraryItem) -> Bool {
         // Compare the whole profile too, so an edited profile shows up without a restart.
@@ -90,7 +91,7 @@ struct LibraryItem: Identifiable, Equatable {
     var runningSince: [String: Date] = [:]  // when each running game appeared
     private var goneSince: [String: Date] = [:]  // a running game disappeared; confirmed gone after a few seconds
     private(set) var stopping: Set<String> = []  // being closed on purpose: shows "Closing…", and no "closed after N seconds" help
-    var wineAction: WineAction?  // Stop Everything or Restart Wine at work; their buttons wait while it's set
+    var wineAction: WineAction?  // Stop Everything or Restart Steam at work; their buttons wait while it's set
     var failure: [String: String] = [:]     // game id → it closed soon after starting
     var trying: [String: String] = [:]      // game id → graphics layer being tried just this once
     var graphicsInUse: [String: GraphicsInUse] = [:]  // what the running game really uses
@@ -110,7 +111,7 @@ struct LibraryItem: Identifiable, Equatable {
     var addingGame = false  // the Add a Game sheet is open
     var page: Page? = .library  // the sidebar page; menus switch it too
     var steamNotice: String?  // shown under Steam's status while MacWin fixes something
-    var stuckGame: LibraryItem?  // a game that was started but never appeared; offers Restart Wine
+    var stuckGame: LibraryItem?  // a game that was started but never appeared; offers Restart Steam
 
     private var refreshing = false
     private var timer: Timer?
@@ -148,17 +149,21 @@ struct LibraryItem: Identifiable, Equatable {
             }
             DispatchQueue.main.async {
                 // Once Steam is set up, missing or too-old Sikarugir files only matter for repairs, so say so.
-                self.sikarugir = files ? .ok("Template and Wine engine ready")
-                    : ready ? .needed("Sikarugir's files are missing or too old for D3DMetal. Download fetches the tested ones; Settings → Repair does too.")
-                    : .needed("The free Wine engine MacWin builds on, about 250 MB from Sikarugir's official GitHub.")
-                self.steamReady = ready
-                self.steamInstalled = ready ? .ok("Installed in \(prefix?.path.pathComponents.dropLast(3).last ?? "your wrapper")")
-                    : .needed("Not set up yet. Set Up builds it and opens Steam so you can sign in.")
-                self.steam = steam
-                if self.library != library { self.library = library }
-                self.running = running
-                if self.profileProblems != problems { self.profileProblems = problems }
-                for id in running.keys { self.launching[id] = nil; self.status[id] = nil }
+                // Assign only what changed: every assignment redraws the views that read it, every 3 seconds.
+                self.update(\.sikarugir, files ? .ok("Ready. Free, open-source Wine from Sikarugir.")
+                    : ready ? .needed("The engine's files are missing or too old for D3DMetal. Download fetches the tested ones; Settings → Repair does too.")
+                    : .needed("The free engine that runs Windows programs, about 250 MB from Sikarugir's official GitHub."))
+                self.update(\.steamReady, ready)
+                self.update(\.steamInstalled, ready ? .ok("Installed. It's the real Steam app, for Windows.")
+                    : .needed("Not set up yet. Set Up builds it and opens Steam so you can sign in."))
+                self.update(\.steam, steam)
+                self.update(\.library, library)
+                self.update(\.running, running)
+                self.update(\.profileProblems, problems)
+                for id in running.keys {
+                    if self.launching[id] != nil { self.launching[id] = nil }
+                    if self.status[id] != nil { self.status[id] = nil }
+                }
                 self.noticeExits(running)
                 for id in running.keys where !self.graphicsChecked.contains(id) {
                     self.graphicsChecked.insert(id)
@@ -166,17 +171,22 @@ struct LibraryItem: Identifiable, Equatable {
                 }
                 for (id, started) in self.launching where Date().timeIntervalSince(started) > 120 {
                     self.launching[id] = nil
-                    self.status[id] = "It didn't start. Restart Wine (Steam menu), then click Play again."
+                    self.status[id] = "It didn't start. Restart Steam (Steam menu), then click Play again."
                     if self.stuckGame == nil { self.stuckGame = self.library.first { $0.id == id } }
                 }
-                self.loaded = true
-                if !ready { self.preflight = preflightIssues() }
+                self.update(\.loaded, true)
+                if !ready { self.update(\.preflight, preflightIssues()) }
                 if steam == .signedIn && self.steamNotice == "Starting Steam in the background…" { self.steamNotice = nil }
                 self.ensureGraphicsIfNeeded()
                 self.startSteamEarlyIfWanted()
                 self.refreshing = false
             }
         }
+    }
+
+    /// Set a value only if it changed, so the 3-second refresh doesn't redraw views for nothing.
+    private func update<Value: Equatable>(_ key: ReferenceWritableKeyPath<AppModel, Value>, _ value: Value) {
+        if self[keyPath: key] != value { self[keyPath: key] = value }
     }
 
     private func loadLibrary(_ prefix: URL) -> [LibraryItem] {
@@ -334,16 +344,16 @@ struct LibraryItem: Identifiable, Equatable {
         let names = library.filter { running[$0.id] != nil }.map(\.profile.name)
         if !names.isEmpty {
             let alert = NSAlert()
-            alert.messageText = "Restart Wine?"
+            alert.messageText = "Restart Steam?"
             alert.informativeText = "This quits \(names.joined(separator: " and ")). Save your game first."
-            alert.addButton(withTitle: "Restart Wine")
+            alert.addButton(withTitle: "Restart Steam")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         guard wineAction == nil else { return }
         let prefixID = self.prefixID, paths = self.paths
         closingAllGames()
-        wineAction = .restarting(names.isEmpty ? "Restarting Wine…" : "Closing \(names.joined(separator: " and ")) and restarting Wine…")
+        wineAction = .restarting(names.isEmpty ? "Restarting Steam…" : "Closing \(names.joined(separator: " and ")) and restarting Steam…")
         steamNotice = nil
         launching = [:]
         status = [:]
@@ -354,8 +364,8 @@ struct LibraryItem: Identifiable, Equatable {
             try signIn(prefixID: prefixID, paths: paths, timeout: 300)
         } done: { ok in
             self.wineAction = nil
-            self.steamNotice = ok ? "Wine restarted. Ready to play." : nil
-            if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.steamNotice == "Wine restarted. Ready to play." { self.steamNotice = nil } } }
+            self.steamNotice = ok ? "Steam restarted. Ready to play." : nil
+            if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.steamNotice == "Steam restarted. Ready to play." { self.steamNotice = nil } } }
         }
     }
 
@@ -659,7 +669,7 @@ struct LibraryItem: Identifiable, Equatable {
         }
     }
 
-    /// Games MacWin is about to close (Stop Everything, Restart Wine, Fresh Setup, Uninstall) aren't failures.
+    /// Games MacWin is about to close (Stop Everything, Restart Steam, Fresh Setup, Uninstall) aren't failures.
     private func closingAllGames() { stopping.formUnion(running.keys) }
 
     /// A game that closes within 45 seconds of appearing usually failed while starting, though someone may also
@@ -789,7 +799,7 @@ struct LibraryItem: Identifiable, Equatable {
             guard let appeared = runningSince[id] ?? (running[id] != nil ? Date() : nil) else {
                 let errors = await background { logErrors(latestLogPath(id, paths)) }
                 done(.start, false, "The game didn't start" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
-                     fix: "The game never opened. Try Restart Wine, then Play. If it still doesn't open, share this diagnosis.")
+                     fix: "The game never opened. Try Restart Steam, then Play. If it still doesn't open, share this diagnosis.")
                 return finish(setup)
             }
             done(.start, true, "Started")
@@ -814,7 +824,7 @@ struct LibraryItem: Identifiable, Equatable {
             } else {
                 let errors = await background { logErrors(latestLogPath(id, paths)) }
                 done(.staysOpen, false, "Closed after about \(Int(Date().timeIntervalSince(appeared))) seconds" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
-                     fix: "The game closed while starting. Try Restart Wine, then Play; then try \(GraphicsInUse(renderer: alternativeRenderer(game)).rawValue) from the message on the game's page. Share this diagnosis if neither works.")
+                     fix: "The game closed while starting. Try Restart Steam, then Play; then try \(GraphicsInUse(renderer: alternativeRenderer(game)).rawValue) from the message on the game's page. Share this diagnosis if neither works.")
             }
             finish(setup)
         }
@@ -1077,7 +1087,7 @@ func signIn(prefixID: String, paths: AppPaths, timeout: TimeInterval) throws {
     }
 }
 
-/// Stop Everything or Restart Wine while it runs, with what to show people.
+/// Stop Everything or Restart Steam while it runs, with what to show people.
 enum WineAction: Equatable {
     case stopping(String), restarting(String)
     var message: String { switch self { case let .stopping(m), let .restarting(m): return m } }

@@ -24,8 +24,8 @@ To close just this game, click **Stop**. To close everything (Steam and every ga
 
 If a game closes within a few seconds of starting, its page offers:
 
-- **Restart Wine:** quits Steam and every game, then opens Steam again. Fixes most "it won't start" problems, especially after a game closed badly. Then click **Play**.
-- **Try DXMT** (or **Try D3DMetal**): starts the game once with the other graphics layer, without changing its settings. If it runs, click **Keep DXMT for this game** to save that.
+- **Restart Steam:** quits Steam and every game, then opens Steam again. Fixes most "it won't start" problems, especially after a game closed badly. Then click **Play**.
+- **Try Another Graphics Mode:** starts the game once with the other graphics layer (DXMT or D3DMetal), without changing its settings. If it runs, click **Keep DXMT for this game** to save that.
 - **Diagnose…:** checks everything and tells you what's wrong (step 6).
 
 ## 4. Change its settings
@@ -42,7 +42,7 @@ Select the game, then **⋯ → Game Settings…** (or **Game → Game Settings�
 | **Steam overlay** | Steam's in-game overlay (Shift+Tab). Turn it off if the mouse or keyboard stops working in the game; invites still work from Steam's window. |
 | **Show frame rate** | Shows Metal's performance overlay in the corner of the game: frames per second and frame time. Handy for checking how well it runs. |
 | **Retina resolution** | Draws at your screen's full sharpness. Looks crisper but runs slower, and some games then show tiny menus. |
-| **How well does it run?** | Your rating: **Not tested yet**, **Works**, **Works with a tip** or **Doesn't work**. |
+| **How well does it run?** | Your rating: **Untested**, **Works**, **Works with a tip** or **Doesn't work**. |
 | **Tip for players** | A short note shown on the game's page, like "Play in fullscreen". |
 
 Then click:
@@ -59,7 +59,7 @@ MacWin keeps your settings on your Mac and never changes the game's files. Chang
 | --- | --- |
 | "Failed to initialize graphics", "DirectX 12 is not supported", or a black screen | **Graphics → DXMT**. If that fails too, **DXVK**. |
 | A launcher or an "install prerequisites" window | **Start the game:** the next program in the list, from the top down. |
-| It starts, then quits after a few seconds | First **Restart Wine** and play again. Then **Start the game → Through Steam**. |
+| It starts, then quits after a few seconds | First **Restart Steam** and play again. Then **Start the game → Through Steam**. |
 | Graphics fail with every option | **Graphics → D3DMetal**, then **Launch options → Suggest**, starting with `-force-d3d11` (Unity) or `-dx11` (Unreal). |
 | The mouse or keyboard stops working | Turn off **Steam overlay**. |
 | The camera spins, or the mouse feels wrong | Switch the game to **fullscreen** in its own settings, and write that in **Tip for players**. |
@@ -89,7 +89,7 @@ Sharing is how a game becomes supported for everyone, and a **Doesn't work** rep
 
 ## Good to know
 
-- **Restart Wine** (Steam menu, ⇧⌘R) and **Stop Everything** (⌘.) are also in **Settings**, along with **Repair**, which checks and fixes the whole setup.
+- **Restart Steam** (Steam menu, ⇧⌘R) and **Stop Everything** (⌘.) are also in **Settings**, along with **Repair**, which checks and fixes the whole setup.
 - **Your settings files** are in the folder **Help → Open My Profiles Folder** opens, one per game.
 - **Stuck?** Ask in [Discussions](https://github.com/Framor81/MacWin/discussions), with the Diagnose results.
 - **Everything a profile can do**, including writing one by hand, is in the [profile reference](profile-schema.md).

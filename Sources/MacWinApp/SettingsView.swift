@@ -50,8 +50,8 @@ struct SettingsView: View {
                     }
                     if !model.repairSteps.isEmpty { Checklist(steps: model.repairSteps) }
                     Divider()
-                    Row(title: "Restart Wine", detail: model.steamNotice ?? "A game won't start or Steam's window won't open? Quits Steam and every game, then opens Steam again.") {
-                        WorkingButton(title: "Restart Wine", working: { if case .restarting = model.wineAction { true } else { false } }(),
+                    Row(title: "Restart Steam", detail: model.steamNotice ?? "A game won't start or Steam's window won't open? Quits Steam and every game, then opens Steam again.") {
+                        WorkingButton(title: "Restart Steam", working: { if case .restarting = model.wineAction { true } else { false } }(),
                                       workingTitle: "Restarting…") { model.restartWine() }
                             .disabled(!model.steamReady || model.wineAction != nil)
                     }
