@@ -8,9 +8,9 @@ let discussionsURL = repoURL + "/discussions"
 let accent = Color(red: 0.42, green: 0.45, blue: 1.0)
 
 enum Page: String, CaseIterable, Identifiable {
-    case library = "Library", setup = "Setup", settings = "Settings", about = "About"
+    case library = "Library", check = "Will It Run?", setup = "Setup", settings = "Settings", about = "About"
     var id: Self { self }  // List selection matches rows by id, so it must be the Page itself
-    var icon: String { ["Library": "square.grid.2x2.fill", "Setup": "checklist", "Settings": "gearshape", "About": "info.circle"][rawValue]! }
+    var icon: String { ["Library": "square.grid.2x2.fill", "Will It Run?": "sparkle.magnifyingglass", "Setup": "checklist", "Settings": "gearshape", "About": "info.circle"][rawValue]! }
 }
 
 @main
@@ -65,6 +65,7 @@ struct MacWinApp: App {
                 Button("Report a Result…") { model.open(reportURL) }
                 Button("Suggest a Game…") { model.suggestGame() }
                 Button("Feedback & Ideas…") { model.open(discussionsURL) }
+                Button("Check a Controller…") { model.checkingController = true }
                 Button("MacWin on GitHub") { model.open(repoURL) }
             }
         }
@@ -94,9 +95,8 @@ struct RootView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Button { model.open(discussionsURL) } label: {
                     Label("Feedback & Ideas", systemImage: "bubble.left.and.bubble.right")
-                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).padding(.horizontal, 10)
+                .buttonStyle(GlowButtonStyle())
                 .help("Ask questions, share ideas and tell us how MacWin works for you, on GitHub Discussions")
                 SteamStatusCard(model: model)
             }
@@ -107,6 +107,7 @@ struct RootView: View {
     @ViewBuilder var page: some View {
         switch model.page ?? .library {
         case .library: LibraryView(model: model, goToSetup: { model.page = .setup })
+        case .check: WillItRunView(model: model)
         case .setup: SetupView(model: model)
         case .settings: SettingsView(model: model)
         case .about: AboutView(model: model)
@@ -136,17 +137,20 @@ struct RootView: View {
         }
         .alert(suggestTitle, isPresented: Binding(get: { model.suggestion != nil }, set: { if !$0 { model.suggestion = nil } }),
                presenting: model.suggestion) { suggestion in
-            Button(suggestion.item?.antiCheat == nil ? "Suggest" : "Suggest Anyway") { model.openGameRequest(suggestion.item) }
+            Button(suggestion.antiCheat == nil ? "Suggest" : "Suggest Anyway") { model.openGameRequest(suggestion) }
             Button("Cancel", role: .cancel) {}
         } message: { suggestion in
-            if let item = suggestion.item, let found = item.antiCheat {
-                Text("Anti-cheat doesn't run under Wine on a Mac, so \(item.profile.name) most likely can't be supported. Ask anyway if it only uses \(found) online.")
+            if let name = suggestion.name, let found = suggestion.antiCheat {
+                Text("Anti-cheat doesn't run under Wine on a Mac, so \(name) most likely can't be supported. Ask anyway if it only uses \(found) online.")
             } else {
                 Text("Games with anti-cheat, such as Easy Anti-Cheat, BattlEye or Vanguard, almost never run on a Mac, so MacWin can't support them. Check the game's Steam page first. Your request opens on GitHub, where others can vote for it.")
             }
         }
         .sheet(isPresented: Binding(get: { model.showingUpdate }, set: { model.showingUpdate = $0 })) {
             UpdateSheet(model: model).background(SurfaceStyle())
+        }
+        .sheet(isPresented: Binding(get: { model.checkingController }, set: { model.checkingController = $0 })) {
+            ControllerSheet().background(SurfaceStyle())
         }
         .sheet(isPresented: Binding(get: { model.addingGame }, set: { model.addingGame = $0 })) {
             AddGameSheet(model: model).background(SurfaceStyle())
@@ -165,9 +169,9 @@ struct RootView: View {
 
 extension RootView {
     var suggestTitle: String {
-        guard let item = model.suggestion?.item else { return "Suggest a game" }
-        if let found = item.antiCheat { return "\(item.profile.name) uses \(found)" }
-        return "Ask for \(item.profile.name) to be supported?"
+        guard let name = model.suggestion?.name else { return "Suggest a game" }
+        if let found = model.suggestion?.antiCheat { return "\(name) uses \(found)" }
+        return "Ask for \(name) to be supported?"
     }
 }
 
@@ -217,6 +221,47 @@ struct SteamStatusCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(CardStyle(), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// A quiet sidebar link that lights up under the pointer: it glows in the accent color and its icon grows,
+/// so it reads as something to click.
+struct GlowButtonStyle: ButtonStyle {
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(GlowLabelStyle(lit: hovering, reduceMotion: reduceMotion))
+            .foregroundStyle(hovering ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(accent.opacity(hovering ? 0.22 : 0))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(accent.opacity(hovering ? 0.7 : 0), lineWidth: 1))
+                    .shadow(color: accent.opacity(hovering ? 0.6 : 0), radius: hovering ? 10 : 0)
+            }
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .onHover { hovering = $0 }
+    }
+}
+
+private struct GlowLabelStyle: LabelStyle {
+    let lit: Bool
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon
+                .foregroundStyle(lit ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
+                .scaleEffect(lit && !reduceMotion ? 1.15 : 1)
+                .rotationEffect(.degrees(lit && !reduceMotion ? -8 : 0))
+            configuration.title
+        }
     }
 }
 

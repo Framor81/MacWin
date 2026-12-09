@@ -32,6 +32,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Card(title: "Controllers", icon: "gamecontroller.fill") {
+                    Row(title: "Controller check", detail: "See whether your Mac finds your controller, test its buttons, and get help pairing one.") {
+                        Button("Check a Controller…") { model.checkingController = true }
+                    }
+                }
+
                 Card(title: "Updates", icon: "arrow.down.circle") {
                     Row(title: "MacWin \(MacWinKit.version)", detail: "Updating keeps your settings, games and Windows Steam.") {
                         Button("Check for Updates…") { model.checkForUpdates() }.buttonStyle(.borderedProminent)

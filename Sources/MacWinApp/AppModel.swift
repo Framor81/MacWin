@@ -436,24 +436,32 @@ struct LibraryItem: Identifiable, Equatable {
     /// Suggest a Game: first a word about anti-cheat (the alert), then GitHub's request form.
     var suggestion: Suggestion?
     struct Suggestion: Identifiable {
-        let item: LibraryItem?
-        var id: String { item?.id ?? "" }
+        var name: String?
+        var appID: Int?
+        var antiCheat: String?
+        var id: String { "\(appID ?? 0)" }
     }
 
-    func suggestGame(_ item: LibraryItem? = nil) { suggestion = Suggestion(item: item) }
+    func suggestGame(_ item: LibraryItem? = nil) {
+        suggestion = Suggestion(name: item?.profile.name, appID: item?.profile.primaryAppID, antiCheat: item?.antiCheat)
+    }
 
-    func openGameRequest(_ item: LibraryItem?) {
+    func suggestGame(name: String, appID: Int, antiCheat: String?) {
+        suggestion = Suggestion(name: name, appID: appID, antiCheat: antiCheat)
+    }
+
+    func openGameRequest(_ game: Suggestion) {
         var fields = [("template", "game_request.yml")]
-        if let item {
-            let appID = item.profile.primaryAppID
-            fields += [("title", "[Request] \(item.profile.name)"),
-                       ("game", "\(item.profile.name), https://store.steampowered.com/app/\(appID)/")]
-            if let found = item.antiCheat { fields.append(("tried", "MacWin found \(found) in the game's folder.")) }
+        if let name = game.name, let appID = game.appID {
+            fields += [("title", "[Request] \(name)"), ("game", "\(name), https://store.steampowered.com/app/\(appID)/")]
+            if let found = game.antiCheat { fields.append(("tried", "MacWin says it uses \(found).")) }
         }
         var url = URLComponents(string: repoURL + "/issues/new")!
         url.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
         NSWorkspace.shared.open(url.url!)
     }
+
+    var checkingController = false  // the Controller check sheet is open
 
     func reportProblem(_ game: GameProfile?) {
         let prefixID = self.prefixID, paths = self.paths, steam = self.steam.label
