@@ -32,15 +32,15 @@ If a game closes within a few seconds of starting, its page offers:
 
 Select the game, then **⋯ → Game Settings…** (or **Game → Game Settings…**, ⌘I). Quit the game first. MacWin has already filled in the usual answer: the game's own program, marked **recommended**, with **D3DMetal** graphics. Most games need only that.
 
-<img src="media/tutorial-game-settings.jpg" alt="Game Settings for Lethal Company: Start the game, Graphics, Launch options, Steam overlay, Show frame rate, Retina resolution and How well does it run" width="640">
+<img src="media/tutorial-game-settings.jpg" alt="Game Settings for Lethal Company: Program, Graphics, Launch options, Steam overlay, Show frame rate, Retina resolution and How well does it run" width="640">
 
 | Setting | What it does |
 | --- | --- |
-| **Start the game** | Which program MacWin starts. The **recommended** one is MacWin's best guess at the game itself, skipping launchers, installers and crash reporters. **Through Steam** lets Steam start it instead. |
+| **Program** | Which program MacWin starts. The **recommended** one is MacWin's best guess at the game itself, skipping launchers, installers and crash reporters. **Through Steam** lets Steam start it instead. |
 | **Graphics** | How the game's Windows graphics (DirectX) become Mac graphics (Metal). **D3DMetal** is Apple's own and works for most games. **DXMT** and **DXVK** are alternatives to try when D3DMetal fails. **Wine's default** is slowest; a last resort. |
 | **Launch options** | Extra words passed to the game, like `-force-d3d11`. **Suggest** has common ones for Unity and Unreal games. Leave it empty unless a tip or the table below says otherwise. |
 | **Steam overlay** | Steam's in-game overlay (Shift+Tab). Turn it off if the mouse or keyboard stops working in the game; invites still work from Steam's window. |
-| **Show frame rate** | Shows Metal's performance overlay in the corner of the game: frames per second and frame time. Handy for checking how well it runs. |
+| **Show frame rate** | Shows Metal's performance overlay in the **Top left** or **Top right** corner of the game: frames per second and frame time. Handy for checking how well it runs. |
 | **Retina resolution** | Draws at your screen's full sharpness. Looks crisper but runs slower, and some games then show tiny menus. |
 | **How well does it run?** | Your rating: **Untested**, **Works**, **Works with a tip** or **Doesn't work**. |
 | **Tip for players** | A short note shown on the game's page, like "Play in fullscreen". |
@@ -58,13 +58,13 @@ MacWin keeps your settings on your Mac and never changes the game's files. Chang
 | If you see | Try this |
 | --- | --- |
 | "Failed to initialize graphics", "DirectX 12 is not supported", or a black screen | **Graphics → DXMT**. If that fails too, **DXVK**. |
-| A launcher or an "install prerequisites" window | **Start the game:** the next program in the list, from the top down. |
-| It starts, then quits after a few seconds | First **Restart Steam** and play again. Then **Start the game → Through Steam**. |
+| A launcher or an "install prerequisites" window | **Program:** the next program in the list, from the top down. |
+| It starts, then quits after a few seconds | First **Restart Steam** and play again. Then **Program → Through Steam**. |
 | Graphics fail with every option | **Graphics → D3DMetal**, then **Launch options → Suggest**, starting with `-force-d3d11` (Unity) or `-dx11` (Unreal). |
 | The mouse or keyboard stops working | Turn off **Steam overlay**. |
 | The camera spins, or the mouse feels wrong | Switch the game to **fullscreen** in its own settings, and write that in **Tip for players**. |
 | It runs but looks blurry | Turn on **Retina resolution**. |
-| It runs but feels slow | Turn on **Show frame rate** to see the number; turn off **Retina resolution** if it's on. |
+| It runs but feels slow | Set **Show frame rate** to a corner to see the number; turn off **Retina resolution** if it's on. |
 
 ## 5. Fixes for supported games
 

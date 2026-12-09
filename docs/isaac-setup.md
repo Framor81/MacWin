@@ -16,18 +16,18 @@ MacWin never asks you to turn off Gatekeeper. You can check the download against
 
 ## 2. Follow the Setup checklist
 
-MacWin opens on **Setup** until everything is ready:
+MacWin opens on **Setup** until everything is ready. Click **Set Up** once; MacWin does each step in order and checks it off:
 
-| Step | What to do |
+| Step | What happens |
 | --- | --- |
-| Rosetta 2 | If it isn't installed, click **Install Rosetta**. macOS asks for your password in its own window. Windows programs need Apple's Rosetta translator. |
-| Sikarugir | Click **Download**. MacWin downloads Sikarugir's wrapper template and Wine engine (about 250 MB) from Sikarugir's official GitHub, the exact versions every supported game was tested with (Template 1.0.11, engine `WS12WineSikarugir10.0_6`), and checks each against GitHub's checksum. You don't need Sikarugir Creator or to choose an engine. (Other sites offering "Sikarugir" aren't the project's.) |
-| Windows Steam | Click **Set Up**. MacWin creates `~/Applications/Sikarugir/MacWin Steam.app`, downloads Steam's installer from Valve and installs Windows Steam. Steam then updates itself for a few minutes. |
+| Rosetta 2 | If it isn't installed, MacWin installs it. macOS asks for your password in its own window. Windows programs need Apple's Rosetta translator. |
+| Windows engine | MacWin downloads Sikarugir's wrapper template and Wine engine (about 250 MB) from Sikarugir's official GitHub, the exact versions every supported game was tested with (Template 1.0.11, engine `WS12WineSikarugir10.0_6`), and checks each against GitHub's checksum. You don't need Sikarugir Creator or to choose an engine. (Other sites offering "Sikarugir" aren't the project's.) |
+| Windows Steam | MacWin creates `~/Applications/Sikarugir/MacWin Steam.app`, downloads Steam's installer from Valve and installs Windows Steam. Steam then updates itself for a few minutes. |
 | Sign in to Steam | Sign in in Steam's own window with your Steam account. The sidebar turns green: **Signed in to Steam**. |
 
 Each step checks whether it's already done, so if anything fails, click **Set Up** again.
 
-Already made a wrapper with Windows Steam by hand? Click **Use Existing Wrapper…** at the bottom of Setup and choose it.
+Already made a wrapper with Windows Steam by hand? Choose **Steam → Use Existing Wrapper…** in the menu bar (it is also in **Settings**) and pick it.
 
 ## 3. Play
 

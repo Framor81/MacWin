@@ -996,6 +996,25 @@ struct LibraryItem: Identifiable, Equatable {
         } done: { _ in self.installingSikarugir = nil }
     }
 
+    /// The one Set Up button: Rosetta if it's missing, then the engine if it's missing, then Windows Steam.
+    /// Each part shows its progress on its own step; a part that fails stops the rest.
+    func setUpEverything() {
+        let needsRosetta = rosetta != .ok("Installed"), needsEngine = !sikarugir.isOK
+        installingRosetta = needsRosetta
+        if needsEngine { installingSikarugir = "Waiting for Rosetta…" }
+        work {
+            if needsRosetta { try MacWinKit.installRosetta() }
+            DispatchQueue.main.async { self.installingRosetta = false; self.checkRosetta() }
+            if needsEngine {
+                try downloadSikarugirFiles(say: { line in DispatchQueue.main.async { self.installingSikarugir = line } })
+            }
+        } done: { ok in
+            self.installingRosetta = false
+            self.installingSikarugir = nil
+            if ok { self.setUp() }
+        }
+    }
+
     func showGameFolder(_ game: GameProfile) {
         guard let prefix = try? prefixStatus(prefixID, paths).path,
               let dir = try? appStatus(prefix: prefix, appID: game.primaryAppID).installDir else { return }

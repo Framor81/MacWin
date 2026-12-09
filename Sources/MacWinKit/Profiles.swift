@@ -33,6 +33,7 @@ public struct GameProfile {
     public var retina: Bool { launchValue("retina")?.truthy ?? false }
     /// Metal's performance overlay (frame rate and frame time) in the game's corner.
     public var fpsOverlay: Bool { env["MTL_HUD_ENABLED"] == "1" }
+    public var fpsTopLeft: Bool { env["MTL_HUD_ALIGNMENT"] == "topleft" }
 
     /// Your own settings for a game carry a copy of its fixes from when you saved them. A fix MacWin has since
     /// retired is taken from the built-in profile, so it's still never applied and still gets undone.

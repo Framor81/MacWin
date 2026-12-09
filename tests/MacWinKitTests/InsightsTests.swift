@@ -97,13 +97,18 @@ import Testing
         var draft = ProfileDraft(appID: 3527290, name: "PEAK", programs: ["PEAK.exe"])
         draft.steamOverlay = false
         draft.fpsOverlay = true
+        draft.fpsTopLeft = true
         draft.retina = true
         let url = try draft.save(to: temp.url)
         let profile = try loadProfileFile(url)
         #expect(profile.fpsOverlay && profile.retina && profile.env["MTL_HUD_ENABLED"] == "1")
+        #expect(profile.fpsTopLeft && profile.env["MTL_HUD_ALIGNMENT"] == "topleft")
         #expect(overlayBlocked(profile.env["WINEDLLOVERRIDES"]))
         var back = ProfileDraft(profile)
-        #expect(back.fpsOverlay && back.retina)
+        #expect(back.fpsOverlay && back.fpsTopLeft && back.retina)
+        back.fpsTopLeft = false
+        let topRight = try loadProfileFile(try back.save(to: temp.url))
+        #expect(topRight.fpsOverlay && topRight.env["MTL_HUD_ALIGNMENT"] == nil)
         back.fpsOverlay = false
         back.retina = false
         let off = try loadProfileFile(try back.save(to: temp.url))

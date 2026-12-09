@@ -5,12 +5,46 @@ import SwiftUI
 /// Artwork comes from Windows Steam's own cache in the wrapper, so nothing is downloaded.
 private let imageCache = NSCache<NSURL, NSImage>()
 
-func localImage(_ url: URL?) -> NSImage? {
-    guard let url else { return nil }
-    if let cached = imageCache.object(forKey: url as NSURL) { return cached }
-    guard let image = NSImage(contentsOf: url) else { return nil }
+/// Loads and decodes a picture off the main thread, so scrolling and switching games never wait on the disk.
+@MainActor private func loadImage(_ url: URL) async -> NSImage? {
+    let decoded = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    }.value
+    guard let decoded else { return nil }
+    let image = NSImage(cgImage: decoded, size: NSSize(width: decoded.width, height: decoded.height))
     imageCache.setObject(image, forKey: url as NSURL)
     return image
+}
+
+/// A cover, banner or logo from disk: shown at once if already loaded, otherwise faded in when ready.
+enum ArtPhase { case loading, image(Image), missing }
+
+struct LocalArt<Content: View>: View {
+    let url: URL?
+    let content: (ArtPhase) -> Content
+    @State private var loaded: (url: URL, image: NSImage?)?
+
+    init(url: URL?, @ViewBuilder content: @escaping (ArtPhase) -> Content) {
+        self.url = url
+        self.content = content
+    }
+
+    var body: some View {
+        content(phase)
+            .task(id: url) {
+                guard let url, imageCache.object(forKey: url as NSURL) == nil else { return }
+                let image = await loadImage(url)
+                withAnimation(.easeOut(duration: 0.2)) { loaded = (url, image) }
+            }
+    }
+
+    private var phase: ArtPhase {
+        guard let url else { return .missing }
+        if let image = imageCache.object(forKey: url as NSURL) { return .image(Image(nsImage: image)) }
+        guard let loaded, loaded.url == url else { return .loading }
+        return loaded.image.map { .image(Image(nsImage: $0)) } ?? .missing
+    }
 }
 
 struct LibraryView: View {
@@ -18,6 +52,8 @@ struct LibraryView: View {
     let goToSetup: () -> Void
     @State private var query = ""
     @State private var showOthers = false  // supported games you haven't installed, collapsed by default
+    @State private var gridWidth: CGFloat = 0
+    @FocusState private var gridFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func matches(_ item: LibraryItem) -> Bool {
@@ -38,11 +74,34 @@ struct LibraryView: View {
         }
     }
 
+    /// Arrow keys move through the games, a row at a time up and down; Return plays the selected one.
+    private func move(_ key: KeyEquivalent, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        let othersShown = showOthers || !query.isEmpty
+        let lists = [installed, othersShown ? others : []].filter { !$0.isEmpty }
+        guard let current = model.selected,
+              let list = lists.first(where: { $0.contains { $0.id == current.id } }) ?? lists.first,
+              let index = list.firstIndex(where: { $0.id == current.id }) ?? Optional(0) else { return .ignored }
+        if key == .return {
+            guard canPlay(list[index]) else { return .ignored }
+            model.play(list[index].profile)
+            return .handled
+        }
+        let columns = max(1, Int((gridWidth + 18) / (150 + 18)))  // as many as the adaptive grid fits
+        let step = [KeyEquivalent.leftArrow: -1, .rightArrow: 1, .upArrow: -columns, .downArrow: columns][key] ?? 0
+        let next = index + step
+        guard step != 0, list.indices.contains(next) else { return .handled }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+            model.selection = list[next].id
+            proxy.scrollTo(list[next].id)
+        }
+        return .handled
+    }
+
     private func grid(_ items: [LibraryItem], _ proxy: ScrollViewProxy) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18)], spacing: 22) {
             ForEach(items) { item in
                 let running = model.running[item.id] != nil
-                Button { select(item, proxy) } label: {
+                Button { gridFocused = true; select(item, proxy) } label: {
                     CoverCard(item: item, selected: item.id == model.selected?.id, running: running,
                               starting: model.launching[item.id] != nil || (model.busy.contains(item.id) && !running),
                               play: canPlay(item) ? { select(item, proxy); model.play(item.profile) } : nil)
@@ -53,8 +112,10 @@ struct LibraryView: View {
                 .accessibilityAction(named: "Play") { if canPlay(item) { model.play(item.profile) } }
                 .contextMenu { GameMenu(model: model, item: item) }
                 .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
+                .id(item.id)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
         // A game finishing its install in Steam arrives in the grid instead of popping in.
         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: items.map(\.id))
     }
@@ -146,6 +207,11 @@ struct LibraryView: View {
             }
             .ignoresSafeArea(edges: .top)
             .background(SurfaceStyle())
+            .focusable()
+            .focusEffectDisabled()
+            .focused($gridFocused)
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .return]) { move($0.key, proxy) }
+            .onAppear { gridFocused = true }
             }
         }
     }
@@ -159,11 +225,11 @@ struct Hero: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             GeometryReader { geo in
-                Group {
-                    if let image = localImage(item.hero) {
-                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        LinearGradient(colors: [accent.opacity(0.7), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LocalArt(url: item.hero) { phase in
+                    switch phase {
+                    case let .image(image): image.resizable().aspectRatio(contentMode: .fill)
+                    case .loading: Color.black
+                    case .missing: LinearGradient(colors: [accent.opacity(0.7), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height).clipped()
@@ -171,11 +237,14 @@ struct Hero: View {
             LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
 
             VStack(alignment: .leading, spacing: 14) {
-                if let logo = localImage(item.logo) {
-                    Image(nsImage: logo).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: 340, maxHeight: 96, alignment: .leading)
-                        .shadow(radius: 8)
-                } else {
-                    Text(item.profile.name).font(.system(size: 34, weight: .bold)).foregroundStyle(.white).shadow(radius: 6)
+                LocalArt(url: item.logo) { phase in
+                    switch phase {
+                    case let .image(logo):
+                        logo.resizable().aspectRatio(contentMode: .fit).frame(maxWidth: 340, maxHeight: 96, alignment: .leading)
+                            .shadow(radius: 8)
+                    case .loading: Color.clear.frame(width: 340, height: 96)
+                    case .missing: Text(item.profile.name).font(.system(size: 34, weight: .bold)).foregroundStyle(.white).shadow(radius: 6)
+                    }
                 }
                 HStack(spacing: 12) {
                     if model.running[item.id] != nil {
@@ -313,15 +382,17 @@ struct CoverCard: View {
     /// Set when the game can start now: a play button shows over the cover on hover.
     var play: (() -> Void)?
     @State private var hovering = false
+    @State private var onPlay = false  // the pointer is on the play button itself
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topLeading) {
-                Group {
-                    if let image = localImage(item.cover) {
-                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                    } else {
+                LocalArt(url: item.cover) { phase in
+                    switch phase {
+                    case let .image(image): image.resizable().aspectRatio(contentMode: .fill)
+                    case .loading: Color.primary.opacity(0.08)
+                    case .missing:
                         ZStack {
                             LinearGradient(colors: [accent.opacity(0.55), Color(white: 0.12)], startPoint: .top, endPoint: .bottom)
                             Text(item.profile.name).font(.headline).multilineTextAlignment(.center).foregroundStyle(.white).padding(12)
@@ -344,10 +415,16 @@ struct CoverCard: View {
                 if hovering, let play {
                     Button(action: play) {
                         Image(systemName: "play.fill").font(.title3.weight(.bold)).foregroundStyle(.white)
-                            .frame(width: 44, height: 44).background(.green, in: Circle())
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(.green).brightness(onPlay ? 0.08 : 0))
+                            // Pointing at Play: it grows and glows green, so it's clear a click starts the game.
+                            .shadow(color: .green.opacity(onPlay ? 0.9 : 0), radius: onPlay ? 14 : 0)
                             .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+                            .scaleEffect(onPlay && !reduceMotion ? 1.15 : 1)
+                            .animation(.easeOut(duration: 0.15), value: onPlay)
                     }
                     .buttonStyle(.plain).help("Play \(item.profile.name)").padding(10)
+                    .onHover { onPlay = $0 }
                     .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.8)))
                 }
             }
@@ -362,7 +439,7 @@ struct CoverCard: View {
                 .help(item.profile.notes.first ?? "")
         }
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
+        .onHover { hovering = $0; if !$0 { onPlay = false } }
     }
 }
 

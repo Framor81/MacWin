@@ -8,15 +8,29 @@ on:
 permissions:
   contents: read
 
+# Why two jobs: GitHub's free Apple Silicon runners (macos-latest) are often out of capacity, and a job that
+# never gets a runner fails after about 15 minutes without running anything. The Intel runner is reliably
+# available, so it runs everything that decides pass or fail: the tests, and building the arm64 app (Swift
+# cross-compiles it) and checking its zip. The Apple Silicon job also runs the built app's command-line tool,
+# which an Intel Mac can't. It may not get a runner, so it can't turn a run red. See .github/CONTRIBUTING.md#testing.
 jobs:
   test:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - run: swift --version
       - run: swift test
       - run: scripts/build-app.sh dist
       - run: python3 scripts/check-release.py dist
+
+  apple-silicon:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/build-app.sh dist
       - name: Run the bundled CLI from outside the checkout
         working-directory: ${{ runner.temp }}
         run: |

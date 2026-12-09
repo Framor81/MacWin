@@ -69,4 +69,4 @@ With Steam open, the first launches still died instantly with an empty log. The 
 - Gatekeeper-aware runner diagnostics: detect when Wine Stable is installed but blocked by Gatekeeper and show approval steps instead of the "Apple could not verify" dialog.
 - Renderer diagnostics.
 
-The working engineering roadmap lives at [WORKING_ROADMAP.md](WORKING_ROADMAP.md).
+The working engineering roadmap lives at [WORKING_ROADMAP.md](history/WORKING_ROADMAP.md).

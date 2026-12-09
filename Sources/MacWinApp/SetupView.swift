@@ -31,30 +31,15 @@ struct SetupView: View {
 
                 VStack(spacing: 0) {
                     StepRow(number: 1, title: "Rosetta 2", state: model.rosetta) {
-                        if model.installingRosetta {
-                            ProgressView().controlSize(.small)
-                        } else if case .needed = model.rosetta {
-                            Button("Install Rosetta") { model.setUpRosetta() }.buttonStyle(.borderedProminent)
-                        }
+                        if model.installingRosetta { ProgressView().controlSize(.small) }
                     }
                     Divider().padding(.leading, 56)
                     StepRow(number: 2, title: "Windows engine", state: sikarugirState) {
-                        if model.installingSikarugir != nil {
-                            ProgressView().controlSize(.small)
-                        } else if case .needed = model.sikarugir {
-                            Button("Download") { model.installSikarugir() }.buttonStyle(.borderedProminent)
-                        }
+                        if model.installingSikarugir != nil { ProgressView().controlSize(.small) }
                     }
                     Divider().padding(.leading, 56)
                     StepRow(number: 3, title: "Windows Steam", state: model.steamInstalled) {
-                        if !model.steamReady {
-                            let waitingFor: String? = model.rosetta != .ok("Installed") ? "Install Rosetta first (step 1)."
-                                : model.sikarugir.isOK ? nil : "Download the Windows engine first (step 2)."
-                            Button("Set Up") { model.setUp() }
-                                .buttonStyle(.borderedProminent)
-                                .disabled(model.settingUp || model.preflight.contains(where: \.blocking) || waitingFor != nil)
-                                .help(waitingFor ?? "Builds Windows Steam and opens it so you can sign in")
-                        }
+                        if model.settingUp { ProgressView().controlSize(.small) }
                     }
                     Divider().padding(.leading, 56)
                     StepRow(number: 4, title: "Sign in to Steam", state: signInState) {
@@ -68,18 +53,28 @@ struct SetupView: View {
                 .padding(.vertical, 6)
                 .background(CardStyle(), in: RoundedRectangle(cornerRadius: 12))
 
-                if model.settingUp || !model.setupLines.isEmpty { SetupProgress(model: model) }
-
-                HStack {
-                    Text("Already made a wrapper with Windows Steam?").foregroundStyle(.secondary)
-                    Button("Use Existing Wrapper…") { model.useExistingWrapper() }.buttonStyle(.link)
+                if !model.steamReady {
+                    HStack(spacing: 12) {
+                        Button { model.setUpEverything() } label: {
+                            Text(working ? "Setting Up…" : "Set Up").font(.title3.weight(.semibold)).frame(minWidth: 120).padding(.vertical, 4)
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                        .disabled(working || model.rosetta == .checking || model.preflight.contains(where: \.blocking))
+                        Text(working ? "You can leave this window open and do something else."
+                             : model.preflight.contains(where: \.blocking) ? "Fix the problem at the top first."
+                             : "Does every step above in order. macOS asks for your password if Rosetta is missing.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                .font(.callout)
+
+                if model.settingUp || !model.setupLines.isEmpty { SetupProgress(model: model) }
             }
             .padding(32)
             .frame(maxWidth: 720, alignment: .leading)
         }
     }
+
+    var working: Bool { model.installingRosetta || model.installingSikarugir != nil || model.settingUp }
 
     var sikarugirState: CheckState {
         if let progress = model.installingSikarugir { return .needed(progress) }

@@ -1,6 +1,6 @@
 # Roadmap
 
-> Historical design note from before MacWin became a Mac app (0.2.0). The current design is in [architecture.md](architecture.md).
+> Historical design note from before MacWin became a Mac app (0.2.0). The current design is in [architecture.md](../architecture.md).
 
 ## Milestone 1: Scaffolding
 

@@ -2,7 +2,7 @@
 
 New here? The easiest ways to help:
 
-- **Add a game you own:** [Add a game](docs/add-a-game.md) walks you through it in a few minutes, with no coding or file editing.
+- **Add a game you own:** [Add a game](../docs/add-a-game.md) walks you through it in a few minutes, with no coding or file editing.
 - **Test a game you own** and [file a compatibility report](https://github.com/Framor81/MacWin/issues/new?template=compatibility.yml), working or not.
 - **Pick up a [good first issue](https://github.com/Framor81/MacWin/issues?q=is%3Aopen+label%3A%22good+first+issue%22).**
 - **Ask or share in [Discussions](https://github.com/Framor81/MacWin/discussions).**
@@ -27,9 +27,24 @@ make run          # build and open the app
 | `profiles` | One JSON file per supported game |
 | `tests/MacWinKitTests` | Tests, using Swift Testing |
 
+## Testing
+
+`swift test` runs every test on your Mac. Run it before you push.
+
+On GitHub, CI (`.github/workflows/ci.yml`) runs two jobs:
+
+| Job | Runner | What it does | Can it fail the run? |
+| --- | --- | --- | --- |
+| `test` | Intel Mac (`macos-15-intel`) | Runs the tests, builds the arm64 app and checks its zip | Yes |
+| `apple-silicon` | Apple Silicon Mac (`macos-latest`) | Builds the app and runs its bundled `macwin` tool | No |
+
+The Apple Silicon job can't fail the run because GitHub's free Apple Silicon runners are often out of capacity. When that happens, the job waits about 15 minutes and fails without running anything; it says "The job was not acquired by Runner". That isn't a test failure, so it shouldn't mark MacWin red. The Intel runner is reliably available. Swift builds the arm64 app on it, so it still checks everything except actually running the arm64 app.
+
+Before a release, test on an Apple Silicon Mac yourself (see Releasing).
+
 ## Adding a game
 
-Adding a game needs no coding: choose its settings in MacWin's **Game Settings**, then click **Share…** to send them as a prefilled issue. Follow [Add a game](docs/add-a-game.md). Every field is in the [profile reference](docs/profile-schema.md).
+Adding a game needs no coding: choose its settings in MacWin's **Game Settings**, then click **Share…** to send them as a prefilled issue. Follow [Add a game](../docs/add-a-game.md). Every field is in the [profile reference](../docs/profile-schema.md).
 
 ## Rules
 
@@ -41,5 +56,5 @@ Adding a game needs no coding: choose its settings in MacWin's **Game Settings**
 ## Releasing
 
 1. `make app`, then open `dist/MacWin.app` and play a game.
-2. Push and wait for CI, which tests, builds the app and checks the zip.
+2. Push and wait for CI's `test` job, which tests, builds the app and checks the zip.
 3. Tag the commit and publish `dist/MacWin-<version>.zip` and `dist/SHA256SUMS` with the notes in `docs/releases`.

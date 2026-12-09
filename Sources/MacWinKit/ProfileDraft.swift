@@ -32,6 +32,8 @@ public struct ProfileDraft: Equatable {
     public var steamOverlay: Bool
     /// Metal's frame-rate overlay (MTL_HUD_ENABLED=1).
     public var fpsOverlay: Bool
+    /// The overlay in the top-left corner (MTL_HUD_ALIGNMENT=topleft) instead of Metal's default, top right.
+    public var fpsTopLeft: Bool
     /// Full Retina resolution: sharper, slower; some games then show small menus.
     public var retina: Bool
     var env: JSONValue?
@@ -40,7 +42,7 @@ public struct ProfileDraft: Equatable {
     public static func == (a: ProfileDraft, b: ProfileDraft) -> Bool {
         a.id == b.id && a.name == b.name && a.appIDs.elementsEqual(b.appIDs, by: { $0 == $1 }) && a.program == b.program
             && a.renderer == b.renderer && a.arguments == b.arguments && a.tip == b.tip && a.result == b.result
-            && a.steamOverlay == b.steamOverlay && a.fpsOverlay == b.fpsOverlay && a.retina == b.retina
+            && a.steamOverlay == b.steamOverlay && a.fpsOverlay == b.fpsOverlay && a.fpsTopLeft == b.fpsTopLeft && a.retina == b.retina
     }
 
     /// Settings for a game MacWin has no profile for yet: start its program with D3DMetal, which most games need.
@@ -55,6 +57,7 @@ public struct ProfileDraft: Equatable {
         self.result = .notTested
         self.steamOverlay = true
         self.fpsOverlay = false
+        self.fpsTopLeft = false
         self.retina = false
         self.env = nil
         self.fixes = []
@@ -78,6 +81,7 @@ public struct ProfileDraft: Equatable {
         env = profile.launch?["env"]
         steamOverlay = !overlayBlocked(profile.env["WINEDLLOVERRIDES"])
         fpsOverlay = profile.fpsOverlay
+        fpsTopLeft = profile.fpsTopLeft
         retina = profile.retina
         fixes = profile.fixes
     }
@@ -119,8 +123,9 @@ public struct ProfileDraft: Equatable {
     func launchEnv() -> JSONValue? {
         var pairs = env?.objectPairs ?? []
         let existing = pairs.first { $0.0 == "WINEDLLOVERRIDES" }?.1.string
-        pairs.removeAll { $0.0 == "WINEDLLOVERRIDES" || $0.0 == "MTL_HUD_ENABLED" }
+        pairs.removeAll { ["WINEDLLOVERRIDES", "MTL_HUD_ENABLED", "MTL_HUD_ALIGNMENT"].contains($0.0) }
         if fpsOverlay { pairs.append(("MTL_HUD_ENABLED", .string("1"))) }
+        if fpsOverlay && fpsTopLeft { pairs.append(("MTL_HUD_ALIGNMENT", .string("topleft"))) }
         let overrides = withOverlay(existing, blocked: !steamOverlay)
         if !overrides.isEmpty { pairs.append(("WINEDLLOVERRIDES", .string(overrides))) }
         return pairs.isEmpty ? nil : .object(pairs)

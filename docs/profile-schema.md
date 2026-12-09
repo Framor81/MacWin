@@ -77,7 +77,7 @@ A list of short notes players need, shown alongside the game. Detailed test note
 | `env` | Extra environment variables, such as `{"WINEDLLOVERRIDES": "xinput1_3=n,b"}`. Applied last. |
 | `retina` | `true` draws at the screen's full Retina resolution (Wine's RetinaMode, set right before the game starts). Sharper, slower. Game Settings → Retina resolution. |
 
-Game Settings → Show frame rate adds `"MTL_HUD_ENABLED": "1"` to `env`, which turns on Metal's performance overlay.
+Game Settings → Show frame rate adds `"MTL_HUD_ENABLED": "1"` to `env`, which turns on Metal's performance overlay. **Top left** also adds `"MTL_HUD_ALIGNMENT": "topleft"`; without it the overlay sits top right.
 
 ## `fixes`
 
