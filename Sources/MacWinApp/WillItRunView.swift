@@ -33,6 +33,20 @@ struct WillItRunView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                // Before anyone buys anything: what these results are, and aren't.
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "info.circle.fill").font(.title3).foregroundStyle(accent)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("A guide, not a promise").font(.headline)
+                        Text("MacWin is a community project, and games are tested by players. It can't guarantee that a game runs, or how well. If one doesn't work for you, Steam refunds games bought in the last 14 days with less than 2 hours played.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(accent.opacity(0.35), lineWidth: 1))
+
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").font(.title3).foregroundStyle(.secondary)
                     TextField("Game name or Steam store link", text: $query)
@@ -66,7 +80,7 @@ struct WillItRunView: View {
                 }
                 .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: results.map(\.id))
 
-                Text("**Good chance**, **Maybe** and **Unlikely** are guesses for games nobody has tested in MacWin yet, from what their store page says. Results come from the Steam store, MacWin's tested games and [AreWeAntiCheatYet](https://areweanticheatyet.com)'s list of games with anti-cheat. Steam refunds a game if you ask within 14 days of buying it and have played it for less than 2 hours.")
+                Text("Sources: the Steam store, MacWin's tested games and [AreWeAntiCheatYet](https://areweanticheatyet.com)'s list of games with anti-cheat. **Good chance**, **Maybe** and **Unlikely** are guesses from a game's store page.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(32)
