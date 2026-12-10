@@ -228,6 +228,10 @@ public func runSetup(name: String, prefixID: String, paths: AppPaths = AppPaths(
                      wrappers: URL = wrappersDir, signInTimeout: TimeInterval = 900,
                      report: (SetupEvent) -> Void) throws -> String {
     try validatePrefixID(prefixID)
+    // After a Fresh Setup of a wrapper on another drive, rebuild it there, where its Windows Steam waits.
+    let kept = keptOnWrappersDrive(paths)
+    if let kept { try requireConnected(kept) }
+    let wrappers = kept.flatMap { $0.exists ? $0.deletingLastPathComponent() : nil } ?? wrappers
     let app = wrappers / "\(name).app"
     let logs = paths.logs / "setup"
     try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)

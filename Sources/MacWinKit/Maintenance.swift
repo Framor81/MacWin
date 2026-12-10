@@ -88,8 +88,54 @@ public func replaceEngine(_ wrapper: URL, archive: URL, remove: (URL) throws -> 
 }
 
 /// Where Fresh Setup keeps the Windows Steam install (sign-in and games) while it rebuilds everything else.
-/// Setup moves it back in; if a Fresh Setup stops partway, the next Setup still finds it here.
-public func keptWindowsSteam(_ paths: AppPaths) -> URL { paths.appSupport / "kept-windows-steam" }
+/// Usually in MacWin's Application Support folder. For a wrapper on another drive it stays on that drive,
+/// next to the wrapper, since the games may not fit on the Mac's own disk; a note in Application Support
+/// records where. Setup moves it back in; if a Fresh Setup stops partway, the next Setup still finds it.
+public func keptWindowsSteam(_ paths: AppPaths) -> URL {
+    keptOnWrappersDrive(paths) ?? keptInSupport(paths)
+}
+
+private func keptInSupport(_ paths: AppPaths) -> URL { paths.appSupport / "kept-windows-steam" }
+
+/// The folder Fresh Setup kept Windows Steam in on the wrapper's own drive, if it did. Setup rebuilds the
+/// wrapper in that folder, so putting Steam back is a rename rather than a copy onto the Mac's disk.
+public func keptOnWrappersDrive(_ paths: AppPaths) -> URL? {
+    guard let path = try? String(contentsOf: keptNote(paths), encoding: .utf8) else { return nil }
+    let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : URL(fileURLWithPath: trimmed)
+}
+
+private func keptNote(_ paths: AppPaths) -> URL { paths.appSupport / "kept-windows-steam-location" }
+
+/// Whether two places are on one disk, so moving between them is a rename. A place that doesn't exist yet
+/// counts as being on its nearest existing parent's disk.
+func onSameDisk(_ a: URL, _ b: URL) -> Bool {
+    func volume(_ url: URL) -> NSObject? {
+        var url = url
+        while !url.exists, url.pathComponents.count > 1 { url = url.deletingLastPathComponent() }
+        return try? url.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject
+    }
+    guard let first = volume(a), let second = volume(b) else { return false }
+    return first.isEqual(second)
+}
+
+/// Set a wrapper's Windows Steam install aside for Fresh Setup, on the wrapper's own drive.
+func keepWindowsSteam(_ prefix: URL, of wrapper: URL, paths: AppPaths, sameDisk: Bool? = nil) throws {
+    let folder = wrapper.deletingLastPathComponent()
+    guard !(sameDisk ?? onSameDisk(folder, paths.appSupport)) else {
+        return try moveWhole(prefix, to: keptInSupport(paths))
+    }
+    let kept = folder / "MacWin kept Windows Steam"
+    // The note goes first: if the move then stops, nothing is left that MacWin can't find again.
+    try FileManager.default.createDirectory(at: paths.appSupport, withIntermediateDirectories: true)
+    try kept.path.write(to: keptNote(paths), atomically: true, encoding: .utf8)
+    do {
+        try moveWhole(prefix, to: kept, sameDisk: true)
+    } catch {
+        if !kept.exists { try? FileManager.default.removeItem(at: keptNote(paths)) }
+        throw error
+    }
+}
 
 /// Where Uninstall puts Steam games someone chose to keep. A later Setup moves them back in.
 public func keptGamesFolder() -> URL { URL(fileURLWithPath: NSHomeDirectory()) / "MacWin Steam Games" }
@@ -119,7 +165,7 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
                 throw MacWinError("A Windows Steam install from an earlier Fresh Setup is still waiting at \(kept.path). Run Setup to put it back first.")
             }
             say("Setting your Windows Steam, sign-in and games aside…")
-            try setAside(prefix, to: kept)
+            try keepWindowsSteam(prefix, of: wrapper, paths: paths)
         }
         say("Moving the old wrapper to the Trash…")
         try remove(wrapper)
@@ -136,29 +182,28 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
     return wrapper?.deletingPathExtension().lastPathComponent ?? "MacWin Steam"
 }
 
-/// Move a Windows Steam install to `kept` so that a failure never leaves half of it there. On the same disk
-/// this is a rename. From another disk (a wrapper on an external drive) it's copied to a temporary folder
-/// first, renamed into place only once complete, and the original deleted only after that; if the copy
-/// fails (the disk filled up, the drive was unplugged), the partial copy is deleted and the original is untouched.
-func setAside(_ source: URL, to kept: URL, sameVolume: Bool? = nil) throws {
+/// Move a Windows Steam install so that a failure never leaves half of it at `destination`. On one disk
+/// this is a rename. Between disks it's copied to a temporary folder first, renamed into place only once
+/// complete, and the original deleted only after that; if the copy fails (the disk filled up, the drive
+/// was unplugged), the partial copy is deleted and the original is untouched.
+func moveWhole(_ source: URL, to destination: URL, sameDisk: Bool? = nil) throws {
     let fm = FileManager.default
-    try fm.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
-    func volume(_ url: URL) -> NSObject? { try? url.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject }
-    let parent = kept.deletingLastPathComponent()
-    if sameVolume ?? (volume(source).map { $0.isEqual(volume(parent)) } ?? false) {
-        try fm.moveItem(at: source, to: kept)
+    let parent = destination.deletingLastPathComponent()
+    try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+    if sameDisk ?? onSameDisk(source, parent) {
+        try fm.moveItem(at: source, to: destination)
         return
     }
-    let partial = parent / (kept.lastPathComponent + ".partial")
+    let partial = parent / (destination.lastPathComponent + ".partial")
     try? fm.removeItem(at: partial)  // left by an earlier copy that stopped; the original was never removed
     do {
         try fm.copyItem(at: source, to: partial)
     } catch {
         try? fm.removeItem(at: partial)
-        throw MacWinError("Couldn't set your Windows Steam aside (\(error.localizedDescription)). Nothing was changed: make room on \(parent.path) and try again.")
+        throw MacWinError("Couldn't move your Windows Steam to \(parent.path) (\(error.localizedDescription)). Nothing was changed: make room there and try again.")
     }
-    try fm.moveItem(at: partial, to: kept)
-    // The copy is whole, so a failure here mustn't stop Fresh Setup: what's left goes to the Trash with the old wrapper.
+    try fm.moveItem(at: partial, to: destination)
+    // The copy is whole, so a failure here mustn't stop the move: what's left goes to the Trash with its wrapper.
     try? fm.removeItem(at: source)
 }
 
@@ -177,7 +222,8 @@ func restoreKeptWindowsSteam(into app: URL, paths: AppPaths) throws -> Bool {
     let kept = keptWindowsSteam(paths), prefix = sikarugirPrefixPath(app)
     guard kept.exists, !prefixBuilt(prefix) else { return false }
     try? FileManager.default.removeItem(at: prefix)  // the template's empty prefix
-    try FileManager.default.moveItem(at: kept, to: prefix)
+    try moveWhole(kept, to: prefix)
+    try? FileManager.default.removeItem(at: keptNote(paths))
     return true
 }
 
@@ -319,6 +365,7 @@ public func uninstallMacWin(prefixID: String = defaultPrefixID, paths: AppPaths 
     }
     say("Moving MacWin's files to the Trash…")
     if let ownWrapper { try remove(ownWrapper) }
+    if let kept = keptOnWrappersDrive(paths) { try remove(kept) }  // one kept in Application Support goes with it below
     if custom == nil { try removeTestedFiles(files, remove: remove) }
     try remove(paths.appSupport)
     try remove(paths.logs)

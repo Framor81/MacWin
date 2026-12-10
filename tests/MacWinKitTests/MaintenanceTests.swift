@@ -56,20 +56,45 @@ import Testing
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
         // The copy fails partway: no partial folder is left, and the original is untouched.
-        #expect(throws: MacWinError.self) { try setAside(source, to: kept, sameVolume: false) }
+        #expect(throws: MacWinError.self) { try moveWhole(source, to: kept, sameDisk: false) }
         #expect(!kept.exists && !(temp.url / "Support/kept-windows-steam.partial").exists)
         #expect((source / "drive_c/game.exe").exists)
         // Once it can copy, it moves everything and removes the original.
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
-        try setAside(source, to: kept, sameVolume: false)
+        try moveWhole(source, to: kept, sameDisk: false)
         #expect((kept / "drive_c/locked/save.dat").exists && !source.exists)
     }
 
     @Test func settingSteamAsideOnTheSameDiskIsARename() throws {
         let source = temp.mkdir("Wrapper/prefix"), kept = temp.url / "Support/kept-windows-steam"
         temp.write("Wrapper/prefix/drive_c/game.exe", "x")
-        try setAside(source, to: kept)  // the temporary folder and Support are on one disk
+        try moveWhole(source, to: kept)  // the temporary folder and Support are on one disk
         #expect((kept / "drive_c/game.exe").exists && !source.exists && !(temp.url / "Support/kept-windows-steam.partial").exists)
+    }
+
+    @Test func freshSetupKeepsSteamOnTheWrappersOwnDrive() throws {
+        let app = try wrapper()
+        let prefix = sikarugirPrefixPath(app)
+        try keepWindowsSteam(prefix, of: app, paths: temp.paths, sameDisk: false)
+        // It waits beside the wrapper, not in Application Support, and Setup knows to rebuild the wrapper there.
+        let kept = temp.url / "Apps/MacWin kept Windows Steam"
+        #expect(keptWindowsSteam(temp.paths) == kept && keptOnWrappersDrive(temp.paths) == kept)
+        #expect((kept / "drive_c/Program Files (x86)/Steam/steam.exe").exists && !prefix.exists)
+        // Putting it back clears the note, so the next Fresh Setup starts from Application Support again.
+        try FileManager.default.removeItem(at: app)
+        let rebuilt = temp.mkdir("Apps/MacWin.app/Contents/SharedSupport/prefix").deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        #expect(try restoreKeptWindowsSteam(into: rebuilt, paths: temp.paths))
+        #expect(!kept.exists && keptOnWrappersDrive(temp.paths) == nil && findWindowsSteam(sikarugirPrefixPath(rebuilt)) != nil)
+    }
+
+    @Test func uninstallKeepsGamesFromSteamKeptOnAnotherDrive() throws {
+        let app = try wrapper()
+        try keepWindowsSteam(sikarugirPrefixPath(app), of: app, paths: temp.paths, sameDisk: false)
+        let keptGames = temp.url / "Kept Games"
+        _ = try uninstallMacWin(paths: temp.paths, keepGames: true, keptGames: keptGames, files: temp.url / "Sikarugir",
+                                wrappers: temp.url / "Apps", remove: delete, say: { _ in })
+        #expect((keptGames / "common/MECCHA CHAMELEON/game.exe").exists)
+        #expect(!(temp.url / "Apps/MacWin kept Windows Steam").exists)
     }
 
     @Test func freshSetupCanReinstallSteamToo() throws {
