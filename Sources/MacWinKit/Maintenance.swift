@@ -119,8 +119,7 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
                 throw MacWinError("A Windows Steam install from an earlier Fresh Setup is still waiting at \(kept.path). Run Setup to put it back first.")
             }
             say("Setting your Windows Steam, sign-in and games aside…")
-            try FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.moveItem(at: prefix, to: kept)
+            try setAside(prefix, to: kept)
         }
         say("Moving the old wrapper to the Trash…")
         try remove(wrapper)
@@ -135,6 +134,31 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
         try? FileManager.default.removeItem(at: replacement)
     }
     return wrapper?.deletingPathExtension().lastPathComponent ?? "MacWin Steam"
+}
+
+/// Move a Windows Steam install to `kept` so that a failure never leaves half of it there. On the same disk
+/// this is a rename. From another disk (a wrapper on an external drive) it's copied to a temporary folder
+/// first, renamed into place only once complete, and the original removed only after that; if the copy
+/// fails (the disk filled up, the drive was unplugged), the partial copy is deleted and the original is untouched.
+func setAside(_ source: URL, to kept: URL, sameVolume: Bool? = nil) throws {
+    let fm = FileManager.default
+    try fm.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+    func volume(_ url: URL) -> NSObject? { try? url.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject }
+    let parent = kept.deletingLastPathComponent()
+    if sameVolume ?? (volume(source).map { $0.isEqual(volume(parent)) } ?? false) {
+        try fm.moveItem(at: source, to: kept)
+        return
+    }
+    let partial = parent / (kept.lastPathComponent + ".partial")
+    try? fm.removeItem(at: partial)  // left by an earlier copy that stopped; the original was never removed
+    do {
+        try fm.copyItem(at: source, to: partial)
+    } catch {
+        try? fm.removeItem(at: partial)
+        throw MacWinError("Couldn't set your Windows Steam aside (\(error.localizedDescription)). Nothing was changed: make room on \(parent.path) and try again.")
+    }
+    try fm.moveItem(at: partial, to: kept)
+    try fm.removeItem(at: source)
 }
 
 /// Remove the tested template and engine MacWin downloaded, and their folders if nothing else is in them.

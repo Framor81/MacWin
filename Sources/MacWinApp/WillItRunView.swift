@@ -102,8 +102,13 @@ struct WillItRunView: View {
         do {
             let (data, _) = try await URLSession.shared.data(from: request)
             if antiCheat == nil {
-                // Fetched once per visit; without it, results still show, just without anti-cheat.
-                antiCheat = (try? await URLSession.shared.data(from: antiCheatListURL)).map { parseAntiCheatList($0.0) } ?? [:]
+                // Fetched once per visit, and kept only when it arrived whole: a download cut short by typing or
+                // a network blip is tried again on the next search instead of hiding anti-cheat for the visit.
+                // Without it, results still show, with anti-cheat taken only from each game's store page.
+                if let (list, _) = try? await URLSession.shared.data(from: antiCheatListURL), !Task.isCancelled {
+                    let parsed = parseAntiCheatList(list)
+                    if !parsed.isEmpty { antiCheat = parsed }
+                }
             }
             guard !Task.isCancelled else { return }
             // Soundtracks are easy to spot by name; anything else that isn't a game shows up in its store details.

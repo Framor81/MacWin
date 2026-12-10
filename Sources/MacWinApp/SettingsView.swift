@@ -93,11 +93,11 @@ struct SettingsView: View {
 
                 Card(title: "Start over", icon: "arrow.counterclockwise") {
                     Row(title: "Fresh Setup", detail: "Rebuilds Windows Steam's wrapper, Wine engine and graphics layers with the tested versions. Keeps your Steam install, sign-in and games unless you choose otherwise.") {
-                        Button("Fresh Setup…") { model.freshSetup() }.disabled(model.settingUp)
+                        Button("Fresh Setup…") { model.freshSetup() }.disabled(model.settingUp || model.repairing)
                     }
                     Divider()
                     Row(title: "Uninstall MacWin", detail: "Removes everything MacWin added, and MacWin itself. Asks whether to keep your Steam games.") {
-                        Button("Uninstall…") { model.uninstall() }
+                        Button("Uninstall…") { model.uninstall() }.disabled(model.settingUp || model.repairing)
                     }
                 }
             }

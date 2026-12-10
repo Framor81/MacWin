@@ -48,6 +48,23 @@ import Testing
         #expect(!kept.exists && findWindowsSteam(sikarugirPrefixPath(rebuilt)) != nil)
     }
 
+    @Test func settingSteamAsideFromAnotherDiskLeavesNoHalfCopy() throws {
+        let source = temp.mkdir("External/prefix"), kept = temp.url / "Support/kept-windows-steam"
+        temp.write("External/prefix/drive_c/game.exe", "x")
+        temp.write("External/prefix/drive_c/locked/save.dat", "y")
+        let locked = source / "drive_c/locked"
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        // The copy fails partway: no partial folder is left, and the original is untouched.
+        #expect(throws: MacWinError.self) { try setAside(source, to: kept, sameVolume: false) }
+        #expect(!kept.exists && !(temp.url / "Support/kept-windows-steam.partial").exists)
+        #expect((source / "drive_c/game.exe").exists)
+        // Once it can copy, it moves everything and removes the original.
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        try setAside(source, to: kept, sameVolume: false)
+        #expect((kept / "drive_c/locked/save.dat").exists && !source.exists)
+    }
+
     @Test func freshSetupCanReinstallSteamToo() throws {
         let app = try wrapper()
         _ = try prepareFreshSetup(paths: temp.paths, keepSteam: false, files: temp.url / "Sikarugir", remove: delete, say: { _ in })

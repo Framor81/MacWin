@@ -155,7 +155,7 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { model.addingGame }, set: { model.addingGame = $0 })) {
             AddGameSheet(model: model).background(SurfaceStyle())
         }
-        .sheet(item: Binding(get: { model.diagnosing }, set: { model.diagnosing = $0 })) { item in
+        .sheet(item: Binding(get: { model.diagnosing }, set: { if $0 == nil { model.stopDiagnosis() } else { model.diagnosing = $0 } })) { item in
             DiagnoseSheet(model: model, item: item).background(SurfaceStyle())
         }
         .sheet(item: Binding(get: { model.settingsItem }, set: { model.settingsItem = $0 })) { item in

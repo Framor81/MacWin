@@ -55,6 +55,7 @@ struct LibraryView: View {
     @State private var gridWidth: CGFloat = 0
     @AppStorage("librarySort") private var sort = "recent"  // "recent" or "name"
     @FocusState private var gridFocused: Bool
+    @FocusState private var searchFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func matches(_ item: LibraryItem) -> Bool {
@@ -91,12 +92,22 @@ struct LibraryView: View {
     private func move(_ key: KeyEquivalent, _ proxy: ScrollViewProxy) -> KeyPress.Result {
         let othersShown = showOthers || !query.isEmpty
         let lists = [installed, othersShown ? others : []].filter { !$0.isEmpty }
+        guard !searchFocused else { return .ignored }  // typing in the search box moves nothing and plays nothing
         guard let current = model.selected,
-              let list = lists.first(where: { $0.contains { $0.id == current.id } }) ?? lists.first,
-              let index = list.firstIndex(where: { $0.id == current.id }) ?? Optional(0) else { return .ignored }
+              let list = lists.first(where: { $0.contains { $0.id == current.id } }),
+              let index = list.firstIndex(where: { $0.id == current.id }) else {
+            // The selected game is hidden by the search or a collapsed section: arrows pick the first
+            // game shown, and Return does nothing, since the game in the banner isn't in the grid.
+            guard key != .return, let first = lists.first?.first else { return .ignored }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+                model.selection = first.id
+                proxy.scrollTo(first.id)
+            }
+            return .handled
+        }
         if key == .return {
-            guard canPlay(list[index]) else { return .ignored }
-            model.play(list[index].profile)
+            guard canPlay(current) else { return .ignored }
+            model.play(current.profile)
             return .handled
         }
         let columns = max(1, Int((gridWidth + 18) / (150 + 18)))  // as many as the adaptive grid fits
@@ -174,7 +185,7 @@ struct LibraryView: View {
                             Spacer()
                             HStack(spacing: 6) {
                                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                                TextField("Search games", text: $query).textFieldStyle(.plain)
+                                TextField("Search games", text: $query).textFieldStyle(.plain).focused($searchFocused)
                                 if !query.isEmpty {
                                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                                         .buttonStyle(.plain).help("Clear the search").accessibilityLabel("Clear search")

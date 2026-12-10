@@ -105,6 +105,7 @@ struct LibraryItem: Identifiable, Equatable {
     var diagnosisSteps: [CheckStep] = []
     var diagnosisVerdict: String?
     var diagnosisText = ""
+    private var diagnosisTask: Task<Void, Never>?
 
     var settingUp = false
     var setupStep = 0
@@ -767,21 +768,25 @@ struct LibraryItem: Identifiable, Equatable {
     /// Diagnose: check a game's settings, files and Wine, start it, and watch which graphics layer it uses and
     /// whether it stays open. Ends with a plain verdict and a summary to paste into Discord.
     func diagnose(_ item: LibraryItem) {
+        diagnosisTask?.cancel()  // one Diagnose at a time: a new one replaces the old
         diagnosing = item
         diagnosisVerdict = nil
         diagnosisText = ""
         diagnosisSteps = CheckStep.make(DiagnoseCheck.self)
         let game = item.profile, id = item.id, prefixID = self.prefixID, paths = self.paths
-        Task { @MainActor in
+        diagnosisTask = Task { @MainActor in
             var lines: [DiagnosisLine] = []
             var verdict: String?
+            // Once cancelled (the sheet closed, or another Diagnose started), nothing more is shown or started.
             func begin(_ check: DiagnoseCheck, _ detail: String) async {
+                guard !Task.isCancelled else { return }
                 let i = check.rawValue
                 diagnosisSteps[i].state = .checking
                 diagnosisSteps[i].detail = detail
                 try? await Task.sleep(for: .milliseconds(300))
             }
             func done(_ check: DiagnoseCheck, _ ok: Bool?, _ detail: String, fix: String? = nil) {
+                guard !Task.isCancelled else { return }
                 let i = check.rawValue
                 diagnosisSteps[i].state = ok == true ? .ok : ok == false ? .problem : .info
                 diagnosisSteps[i].detail = detail
@@ -790,6 +795,7 @@ struct LibraryItem: Identifiable, Equatable {
             }
             func background<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T { await Task.detached { body() }.value }
             func finish(_ setup: String) {
+                guard !Task.isCancelled else { return }
                 for i in diagnosisSteps.indices where diagnosisSteps[i].state == .waiting { diagnosisSteps[i].state = .info; diagnosisSteps[i].detail = "Skipped" }
                 let text = verdict ?? "Everything checked out: the right graphics layer loaded and the game stayed open. If something still goes wrong in game, copy this and share it."
                 diagnosisVerdict = text
@@ -843,14 +849,16 @@ struct LibraryItem: Identifiable, Equatable {
             } else { done(.wineEngine, true, "Wine \(shortEngine(testedEngineVersion)) starts; tested versions") }
 
             await begin(.start, running[id] != nil ? "Already running" : "Starting the game. It opens in its own window…")
+            guard !Task.isCancelled else { return }
             if running[id] == nil {
                 play(game)
                 let start = Date()
-                while running[id] == nil && Date().timeIntervalSince(start) < 150 {
+                while running[id] == nil && Date().timeIntervalSince(start) < 150 && !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1))
                     if launching[id] == nil && !busy.contains(id) && running[id] == nil && Date().timeIntervalSince(start) > 5 { break }
                 }
             }
+            guard !Task.isCancelled else { return }
             guard let appeared = runningSince[id] ?? (running[id] != nil ? Date() : nil) else {
                 let errors = await background { logErrors(latestLogPath(id, paths)) }
                 done(.start, false, "The game didn't start" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
@@ -860,7 +868,8 @@ struct LibraryItem: Identifiable, Equatable {
             done(.start, true, "Started")
 
             await begin(.graphicsInUse, "Waiting a few seconds, then checking which graphics layer it loaded…")
-            while Date().timeIntervalSince(appeared) < graphicsCheckDelay, running[id] != nil { try? await Task.sleep(for: .seconds(1)) }
+            while Date().timeIntervalSince(appeared) < graphicsCheckDelay, running[id] != nil, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+            guard !Task.isCancelled else { return }
             if let pids = running[id] {
                 let inUse = await background { MacWinKit.graphicsInUse(pids: pids) }
                 saveGraphicsInUse(inUse, profileID: id, paths: paths)
@@ -873,7 +882,8 @@ struct LibraryItem: Identifiable, Equatable {
             } else { done(.graphicsInUse, nil, "The game closed before it could be checked") }
 
             await begin(.staysOpen, "Watching for 20 seconds…")
-            while Date().timeIntervalSince(appeared) < 32, running[id] != nil { try? await Task.sleep(for: .seconds(1)) }
+            while Date().timeIntervalSince(appeared) < 32, running[id] != nil, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+            guard !Task.isCancelled else { return }
             if running[id] != nil {
                 done(.staysOpen, true, "Still running after 30 seconds")
             } else {
@@ -885,9 +895,17 @@ struct LibraryItem: Identifiable, Equatable {
         }
     }
 
+    /// Closing the Diagnose sheet stops it: a game it hasn't started yet isn't started. One already running stays open.
+    func stopDiagnosis() {
+        diagnosisTask?.cancel()
+        diagnosisTask = nil
+        diagnosing = nil
+    }
+
     /// Fresh Setup: rebuild the wrapper, Wine engine and graphics layers from Sikarugir's tested files.
     /// The Windows Steam install (sign-in and games) is kept unless the person chooses to reinstall it.
     func freshSetup(confirm: Bool = true, keepSteam fixedChoice: Bool? = nil) {
+        guard !repairing, !settingUp else { return }  // never two jobs rebuilding the same wrapper at once
         var keepSteam = fixedChoice ?? true
         if confirm {
             let alert = NSAlert()
@@ -942,6 +960,7 @@ struct LibraryItem: Identifiable, Equatable {
     /// Uninstall: remove everything MacWin added, including the app. Steam games are kept unless the person
     /// chooses to delete them too. Everything goes to the Trash.
     func uninstall() {
+        guard !repairing, !settingUp else { return }  // wait for Repair or Setup to finish first
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Uninstall MacWin?"
