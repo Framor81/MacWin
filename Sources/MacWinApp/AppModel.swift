@@ -777,9 +777,10 @@ struct LibraryItem: Identifiable, Equatable {
         diagnosisTask = Task { @MainActor in
             var lines: [DiagnosisLine] = []
             var verdict: String?
-            // Once cancelled (the sheet closed, or another Diagnose started), nothing more is shown or started.
-            func begin(_ check: DiagnoseCheck, _ detail: String) async {
-                guard !Task.isCancelled else { return }
+            // Cancelled (the sheet closed, or another Diagnose started): the next step never begins, and work
+            // already under way when it happened shows nothing, since a new Diagnose may own the checklist by then.
+            func begin(_ check: DiagnoseCheck, _ detail: String) async throws {
+                try Task.checkCancellation()
                 let i = check.rawValue
                 diagnosisSteps[i].state = .checking
                 diagnosisSteps[i].detail = detail
@@ -802,96 +803,98 @@ struct LibraryItem: Identifiable, Equatable {
                 diagnosisText = MacWinKit.diagnosisText(game: game.name, lines: lines, verdict: text, setup: setup)
             }
 
-            await begin(.settings, "Reading this game's settings…")
-            guard let w = await background({ try? wrapper(prefixID: prefixID, paths: paths) }) else {
-                done(.settings, false, "Windows Steam isn't set up.", fix: "Finish Setup first.")
-                return finish("no wrapper")
-            }
-            let setup = await background { wrapperDescription(w.app) }
-            let program = game.defaultExecutable.flatMap { rel in item.installDir.map { $0 / rel } }
-            let expected = GraphicsInUse(renderer: game.renderer)
-            let settings = "\(expected.rawValue), " + (game.defaultExecutable.map { "starts \($0)" } ?? "starts through Steam")
-                + (hasOwnSettings(id) ? " (your own Game Settings)" : " (MacWin's settings)")
-            if let program, !program.exists {
-                done(.settings, false, settings + ". Its program is missing.",
-                     fix: "The game's program isn't where its settings say. Pick it again in Game Settings, or verify the game's files in Steam.")
-            } else { done(.settings, true, settings) }
-
-            await begin(.graphicsFiles, "Checking the graphics layer's files…")
-            if let renderer = game.renderer {
-                let ok = await background { () -> Bool in
-                    rendererComplete(w.app, renderer)
-                        || (try? repairRenderersDownloadingIfNeeded(w.app, say: { _ in }))?.stillMissing.contains(renderer) == false
+            do {
+                try await begin(.settings, "Reading this game's settings…")
+                guard let w = await background({ try? wrapper(prefixID: prefixID, paths: paths) }) else {
+                    done(.settings, false, "Windows Steam isn't set up.", fix: "Finish Setup first.")
+                    return finish("no wrapper")
                 }
-                done(.graphicsFiles, ok, ok ? "\(expected.rawValue)'s files are all there" : "\(expected.rawValue)'s files are missing, even after downloading",
-                     fix: "\(expected.rawValue) is missing from your wrapper. Run Repair in Settings; if it can't restore it, Fresh Setup.")
-            } else { done(.graphicsFiles, nil, "Uses Wine's own graphics, nothing to check") }
+                let setup = await background { wrapperDescription(w.app) }
+                let program = game.defaultExecutable.flatMap { rel in item.installDir.map { $0 / rel } }
+                let expected = GraphicsInUse(renderer: game.renderer)
+                let settings = "\(expected.rawValue), " + (game.defaultExecutable.map { "starts \($0)" } ?? "starts through Steam")
+                    + (hasOwnSettings(id) ? " (your own Game Settings)" : " (MacWin's settings)")
+                if let program, !program.exists {
+                    done(.settings, false, settings + ". Its program is missing.",
+                         fix: "The game's program isn't where its settings say. Pick it again in Game Settings, or verify the game's files in Steam.")
+                } else { done(.settings, true, settings) }
 
-            await begin(.gameFolder, "Looking for graphics files next to the game…")
-            let undone = await background { undoRetiredFixes(game, prefixID: prefixID, paths: paths) }
-            let stray = program.map(appLocalGraphicsDLLs) ?? []
-            if !stray.isEmpty {
-                done(.gameFolder, false, stray.joined(separator: ", ") + " next to the game load instead of \(expected.rawValue)",
-                     fix: "\(stray.joined(separator: ", ")) in the game's folder override \(expected.rawValue). They usually come from a mod or an old fix: "
-                        + "move them out of the folder (⋯ → Show Game Folder), or verify the game's files in Steam.")
-            } else {
-                done(.gameFolder, true, undone.isEmpty ? "No stray graphics files" : "Undid an old fix that overrode the graphics: " + undone.joined(separator: "; "))
-            }
+                try await begin(.graphicsFiles, "Checking the graphics layer's files…")
+                if let renderer = game.renderer {
+                    let ok = await background { () -> Bool in
+                        rendererComplete(w.app, renderer)
+                            || (try? repairRenderersDownloadingIfNeeded(w.app, say: { _ in }))?.stillMissing.contains(renderer) == false
+                    }
+                    done(.graphicsFiles, ok, ok ? "\(expected.rawValue)'s files are all there" : "\(expected.rawValue)'s files are missing, even after downloading",
+                         fix: "\(expected.rawValue) is missing from your wrapper. Run Repair in Settings; if it can't restore it, Fresh Setup.")
+                } else { done(.graphicsFiles, nil, "Uses Wine's own graphics, nothing to check") }
 
-            await begin(.wineEngine, "Starting Wine to check the engine…")
-            let engine = await background { checkEngine(w.app).problem }
-            let versions = await background { wrapperVersions(w.app) }
-            if let engine {
-                done(.wineEngine, false, engine, fix: "Wine itself is broken. Run Repair in Settings; it replaces the engine and keeps your games.")
-            } else if let difference = versions.difference {
-                done(.wineEngine, false, "Works, but not the tested set: \(difference)",
-                     fix: "Your Windows Steam isn't on the versions games are tested with. Run Repair and choose Rebuild; it keeps your games.")
-            } else { done(.wineEngine, true, "Wine \(shortEngine(testedEngineVersion)) starts; tested versions") }
-
-            await begin(.start, running[id] != nil ? "Already running" : "Starting the game. It opens in its own window…")
-            guard !Task.isCancelled else { return }
-            if running[id] == nil {
-                play(game)
-                let start = Date()
-                while running[id] == nil && Date().timeIntervalSince(start) < 150 && !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1))
-                    if launching[id] == nil && !busy.contains(id) && running[id] == nil && Date().timeIntervalSince(start) > 5 { break }
-                }
-            }
-            guard !Task.isCancelled else { return }
-            guard let appeared = runningSince[id] ?? (running[id] != nil ? Date() : nil) else {
-                let errors = await background { logErrors(latestLogPath(id, paths)) }
-                done(.start, false, "The game didn't start" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
-                     fix: "The game never opened. Try Restart Steam, then Play. If it still doesn't open, share this diagnosis.")
-                return finish(setup)
-            }
-            done(.start, true, "Started")
-
-            await begin(.graphicsInUse, "Waiting a few seconds, then checking which graphics layer it loaded…")
-            while Date().timeIntervalSince(appeared) < graphicsCheckDelay, running[id] != nil, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
-            guard !Task.isCancelled else { return }
-            if let pids = running[id] {
-                let inUse = await background { MacWinKit.graphicsInUse(pids: pids) }
-                saveGraphicsInUse(inUse, profileID: id, paths: paths)
-                graphicsInUse[id] = inUse
-                if let problem = graphicsProblem(expected: expected, used: inUse) {
-                    done(.graphicsInUse, false, "\(inUse.rawValue), not \(expected.rawValue)", fix: problem)
+                try await begin(.gameFolder, "Looking for graphics files next to the game…")
+                let undone = await background { undoRetiredFixes(game, prefixID: prefixID, paths: paths) }
+                let stray = program.map(appLocalGraphicsDLLs) ?? []
+                if !stray.isEmpty {
+                    done(.gameFolder, false, stray.joined(separator: ", ") + " next to the game load instead of \(expected.rawValue)",
+                         fix: "\(stray.joined(separator: ", ")) in the game's folder override \(expected.rawValue). They usually come from a mod or an old fix: "
+                            + "move them out of the folder (⋯ → Show Game Folder), or verify the game's files in Steam.")
                 } else {
-                    done(.graphicsInUse, inUse == .unknown ? nil : true, inUse == .unknown ? "Couldn't tell" : inUse.rawValue)
+                    done(.gameFolder, true, undone.isEmpty ? "No stray graphics files" : "Undid an old fix that overrode the graphics: " + undone.joined(separator: "; "))
                 }
-            } else { done(.graphicsInUse, nil, "The game closed before it could be checked") }
 
-            await begin(.staysOpen, "Watching for 20 seconds…")
-            while Date().timeIntervalSince(appeared) < 32, running[id] != nil, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
-            guard !Task.isCancelled else { return }
-            if running[id] != nil {
-                done(.staysOpen, true, "Still running after 30 seconds")
-            } else {
-                let errors = await background { logErrors(latestLogPath(id, paths)) }
-                done(.staysOpen, false, "Closed after about \(Int(Date().timeIntervalSince(appeared))) seconds" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
-                     fix: "The game closed while starting. Try Restart Steam, then Play; then try \(GraphicsInUse(renderer: alternativeRenderer(game)).rawValue) from the message on the game's page. Share this diagnosis if neither works.")
-            }
-            finish(setup)
+                try await begin(.wineEngine, "Starting Wine to check the engine…")
+                let engine = await background { checkEngine(w.app).problem }
+                let versions = await background { wrapperVersions(w.app) }
+                if let engine {
+                    done(.wineEngine, false, engine, fix: "Wine itself is broken. Run Repair in Settings; it replaces the engine and keeps your games.")
+                } else if let difference = versions.difference {
+                    done(.wineEngine, false, "Works, but not the tested set: \(difference)",
+                         fix: "Your Windows Steam isn't on the versions games are tested with. Run Repair and choose Rebuild; it keeps your games.")
+                } else { done(.wineEngine, true, "Wine \(shortEngine(testedEngineVersion)) starts; tested versions") }
+
+                try await begin(.start, running[id] != nil ? "Already running" : "Starting the game. It opens in its own window…")
+                try Task.checkCancellation()
+                if running[id] == nil {
+                    play(game)
+                    let start = Date()
+                    while running[id] == nil && Date().timeIntervalSince(start) < 150 && !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(1))
+                        if launching[id] == nil && !busy.contains(id) && running[id] == nil && Date().timeIntervalSince(start) > 5 { break }
+                    }
+                }
+                try Task.checkCancellation()
+                guard let appeared = runningSince[id] ?? (running[id] != nil ? Date() : nil) else {
+                    let errors = await background { logErrors(latestLogPath(id, paths)) }
+                    done(.start, false, "The game didn't start" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
+                         fix: "The game never opened. Try Restart Steam, then Play. If it still doesn't open, share this diagnosis.")
+                    return finish(setup)
+                }
+                done(.start, true, "Started")
+
+                try await begin(.graphicsInUse, "Waiting a few seconds, then checking which graphics layer it loaded…")
+                while Date().timeIntervalSince(appeared) < graphicsCheckDelay, running[id] != nil, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+                try Task.checkCancellation()
+                if let pids = running[id] {
+                    let inUse = await background { MacWinKit.graphicsInUse(pids: pids) }
+                    saveGraphicsInUse(inUse, profileID: id, paths: paths)
+                    graphicsInUse[id] = inUse
+                    if let problem = graphicsProblem(expected: expected, used: inUse) {
+                        done(.graphicsInUse, false, "\(inUse.rawValue), not \(expected.rawValue)", fix: problem)
+                    } else {
+                        done(.graphicsInUse, inUse == .unknown ? nil : true, inUse == .unknown ? "Couldn't tell" : inUse.rawValue)
+                    }
+                } else { done(.graphicsInUse, nil, "The game closed before it could be checked") }
+
+                try await begin(.staysOpen, "Watching for 20 seconds…")
+                while Date().timeIntervalSince(appeared) < 32, running[id] != nil, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+                try Task.checkCancellation()
+                if running[id] != nil {
+                    done(.staysOpen, true, "Still running after 30 seconds")
+                } else {
+                    let errors = await background { logErrors(latestLogPath(id, paths)) }
+                    done(.staysOpen, false, "Closed after about \(Int(Date().timeIntervalSince(appeared))) seconds" + (errors.isEmpty ? "" : ". Wine said: " + errors.joined(separator: " | ")),
+                         fix: "The game closed while starting. Try Restart Steam, then Play; then try \(GraphicsInUse(renderer: alternativeRenderer(game)).rawValue) from the message on the game's page. Share this diagnosis if neither works.")
+                }
+                finish(setup)
+            } catch {}  // only cancellation is thrown
         }
     }
 

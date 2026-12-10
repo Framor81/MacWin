@@ -35,23 +35,23 @@ public struct Outlook: Equatable {
 
 /// What the Steam store says about a game that matters for running it in MacWin.
 public struct GameDetails: Equatable {
-    public var type: String              // "game", "dlc", "music", "demo"…
-    public var isFree = false
-    public var singlePlayer = false
-    public var onlinePvP = false
-    public var launcher: String?         // another company's launcher the game needs, such as "the EA app"
+    public var type: String          // "game", "dlc", "music", "demo"…
+    public var isFree: Bool
+    public var singlePlayer: Bool
+    public var onlinePvP: Bool
+    public var launcher: String?     // another company's launcher the game needs, such as "the EA app"
     public var directX: Int?
-    public var antiCheat: [String] = []  // named on the store page, for games not on AreWeAntiCheatYet's list
+    public var antiCheat: [String]   // named on the store page, for games not on AreWeAntiCheatYet's list
 
     public init(type: String, isFree: Bool = false, singlePlayer: Bool = false, onlinePvP: Bool = false, launcher: String? = nil,
                 directX: Int? = nil, antiCheat: [String] = []) {
-        self.antiCheat = antiCheat
         self.type = type
         self.isFree = isFree
         self.singlePlayer = singlePlayer
         self.onlinePvP = onlinePvP
         self.launcher = launcher
         self.directX = directX
+        self.antiCheat = antiCheat
     }
 }
 
@@ -160,9 +160,14 @@ public func parseGameDetails(_ data: Data) -> GameDetails? {
           let game = json.values.lazy.compactMap({ ($0 as? [String: Any])?["data"] as? [String: Any] }).first,
           let type = game["type"] as? String else { return nil }
     let categories = Set((game["categories"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? Int })
-    let notices = [game["drm_notice"], game["ext_user_account_notice"], game["legal_notice"]].compactMap { $0 as? String }.joined(separator: " ")
-    let requirements = notices + " " + ((game["pc_requirements"] as? [String: Any])?["minimum"] as? String ?? "")
-    let text = requirements + " " + (game["detailed_description"] as? String ?? "")
+    func string(_ key: String) -> String { game[key] as? String ?? "" }
+    let minimum = (game["pc_requirements"] as? [String: Any])?["minimum"] as? String ?? ""
+    // DRM and account notices name required launchers; the legal notice is mostly copyright lines, which name
+    // publishers like Ubisoft on games that need no launcher, so only an account requirement counts there.
+    let notices = string("drm_notice") + " " + string("ext_user_account_notice")
+    let legal = string("legal_notice")
+    let requirements = notices + " " + legal + " " + minimum
+    let text = requirements + " " + string("detailed_description")
     // Anti-cheat the store page names. Words that are also ordinary words (a vanguard, a javelin) count only
     // next to "anti-cheat". Secure Boot or TPM in the requirements means kernel anti-cheat.
     var named: [String] = []
@@ -177,15 +182,18 @@ public func parseGameDetails(_ data: Data) -> GameDetails? {
     note(#"nprotect|gameguard"#, in: text, "nProtect GameGuard")
     note(#"secure boot"#, in: requirements, "kernel anti-cheat (it needs Secure Boot)")
     note(#"tpm ?2"#, in: requirements, "kernel anti-cheat (it needs TPM 2.0)")
-    let launchers = [("EA app", "the EA app"), ("EA Account", "the EA app"), ("Ubisoft", "Ubisoft Connect"),
-                     ("Rockstar", "the Rockstar Games Launcher"), ("Battle.net", "Battle.net")]
-    let minimum = ((game["pc_requirements"] as? [String: Any])?["minimum"] as? String ?? "")
-        .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+    func mentions(_ pattern: String, in source: String) -> Bool {
+        source.range(of: #"\b"# + pattern + #"\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    let launchers = [("EA app", "the EA app"), ("Ubisoft", "Ubisoft Connect"), ("Rockstar", "the Rockstar Games Launcher"),
+                     (#"Battle\.net"#, "Battle.net")]
+    let launcher = launchers.first { mentions($0.0, in: notices) }?.1 ?? (mentions("EA Account", in: legal) ? "the EA app" : nil)
+    let plain = minimum.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
     var directX: Int?
-    if let range = minimum.range(of: #"DirectX\D{0,12}?(\d+)"#, options: .regularExpression) {
-        directX = Int(minimum[range].components(separatedBy: CharacterSet.decimalDigits.inverted).first { !$0.isEmpty } ?? "")
+    if let range = plain.range(of: #"DirectX\D{0,12}?(\d+)"#, options: .regularExpression) {
+        directX = Int(plain[range].components(separatedBy: CharacterSet.decimalDigits.inverted).first { !$0.isEmpty } ?? "")
     }
     return GameDetails(type: type, isFree: game["is_free"] as? Bool ?? false,
                        singlePlayer: categories.contains(2), onlinePvP: categories.contains(36) || categories.contains(49),
-                       launcher: launchers.first { notices.localizedCaseInsensitiveContains($0.0) }?.1, directX: directX, antiCheat: named)
+                       launcher: launcher, directX: directX, antiCheat: named)
 }

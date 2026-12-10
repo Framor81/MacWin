@@ -19,6 +19,7 @@ struct WillItRunView: View {
     @State private var known: [Int: GameDetails] = [:]  // store details already fetched, by app ID
     @State private var problem: String?
     @State private var antiCheat: [Int: [String]]?
+    @State private var antiCheatUnavailable = false  // the list failed to download this visit; don't hold up every search for it
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -100,19 +101,18 @@ struct WillItRunView: View {
         searching = true
         defer { searching = false }
         do {
+            // The anti-cheat list downloads alongside the first search. A download cut short by typing is tried
+            // again on the next search; one that failed isn't, and anti-cheat then comes only from store pages.
+            let needList = antiCheat == nil && !antiCheatUnavailable
+            async let list = needList ? try? URLSession.shared.data(for: URLRequest(url: antiCheatListURL, timeoutInterval: 10)) : nil
             let (data, _) = try await URLSession.shared.data(from: request)
-            if antiCheat == nil {
-                // Fetched once per visit, and kept only when it arrived whole: a download cut short by typing or
-                // a network blip is tried again on the next search instead of hiding anti-cheat for the visit.
-                // Without it, results still show, with anti-cheat taken only from each game's store page.
-                if let (list, _) = try? await URLSession.shared.data(from: antiCheatListURL), !Task.isCancelled {
-                    let parsed = parseAntiCheatList(list)
-                    if !parsed.isEmpty { antiCheat = parsed }
-                }
+            if needList, !Task.isCancelled {
+                let parsed = (await list).map { parseAntiCheatList($0.0) } ?? [:]
+                if parsed.isEmpty { antiCheatUnavailable = true } else { antiCheat = parsed }
             }
             guard !Task.isCancelled else { return }
-            // Soundtracks are easy to spot by name; anything else that isn't a game shows up in its store details.
-            let found = parseStoreAnswer(data).filter { !$0.name.localizedCaseInsensitiveContains("soundtrack") }.prefix(10)
+            // The store search can't tell games from DLC and soundtracks; each one's store details can.
+            let found = parseStoreAnswer(data).prefix(10)
             let missing = found.map(\.id).filter { known[$0] == nil }
             let fetched = await withTaskGroup(of: (Int, GameDetails?).self) { group in
                 for id in missing {

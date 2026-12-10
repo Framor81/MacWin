@@ -138,7 +138,7 @@ public func prepareFreshSetup(prefixID: String = defaultPrefixID, paths: AppPath
 
 /// Move a Windows Steam install to `kept` so that a failure never leaves half of it there. On the same disk
 /// this is a rename. From another disk (a wrapper on an external drive) it's copied to a temporary folder
-/// first, renamed into place only once complete, and the original removed only after that; if the copy
+/// first, renamed into place only once complete, and the original deleted only after that; if the copy
 /// fails (the disk filled up, the drive was unplugged), the partial copy is deleted and the original is untouched.
 func setAside(_ source: URL, to kept: URL, sameVolume: Bool? = nil) throws {
     let fm = FileManager.default
@@ -158,7 +158,8 @@ func setAside(_ source: URL, to kept: URL, sameVolume: Bool? = nil) throws {
         throw MacWinError("Couldn't set your Windows Steam aside (\(error.localizedDescription)). Nothing was changed: make room on \(parent.path) and try again.")
     }
     try fm.moveItem(at: partial, to: kept)
-    try fm.removeItem(at: source)
+    // The copy is whole, so a failure here mustn't stop Fresh Setup: what's left goes to the Trash with the old wrapper.
+    try? fm.removeItem(at: source)
 }
 
 /// Remove the tested template and engine MacWin downloaded, and their folders if nothing else is in them.

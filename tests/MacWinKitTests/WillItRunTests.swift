@@ -43,13 +43,25 @@ struct WillItRunTests {
         #expect(parseGameDetails(Data(secure.utf8))?.antiCheat == ["Easy Anti-Cheat", "kernel anti-cheat (it needs Secure Boot)"])
         let words = #"{"1":{"success":true,"data":{"type":"game","detailed_description":"Lead the vanguard, throw a javelin, watch bullets ricochet."}}}"#
         #expect(parseGameDetails(Data(words.utf8))?.antiCheat == [])
+        // Copyright lines and ordinary words that contain a launcher's name don't count.
+        let copyright = #"{"1":{"success":true,"data":{"type":"game","drm_notice":"Restrictions in your area apply.","legal_notice":"© Ubisoft Entertainment. Rockstar is a trademark."}}}"#
+        #expect(parseGameDetails(Data(copyright.utf8))?.launcher == nil)
         let soundtrack = #"{"598190":{"success":true,"data":{"type":"music"}}}"#
         #expect(parseGameDetails(Data(soundtrack.utf8))?.type == "music")
     }
 
+    @Test func untestedGamesGetAnOutlookAndStorePageAntiCheatCounts() {
+        let game = StoreGame(id: 7, name: "Other", hasMacVersion: false, image: nil)
+        #expect(verdict(for: game, profiles: [], antiCheat: [:], details: GameDetails(type: "game", antiCheat: ["BattlEye"])) == .antiCheat(["BattlEye"]))
+        let solo = GameDetails(type: "game", singlePlayer: true)
+        #expect(verdict(for: game, profiles: [], antiCheat: [:], details: solo) == .untested(outlook(solo)))
+        // AreWeAntiCheatYet's list wins over the store page.
+        #expect(verdict(for: game, profiles: [], antiCheat: [7: ["Easy Anti-Cheat"]], details: solo) == .antiCheat(["Easy Anti-Cheat"]))
+    }
+
     @Test func outlooksFavorSinglePlayerGames() {
-        let palworld = outlook(GameDetails(type: "game", singlePlayer: true, directX: 11))
-        #expect(palworld.chance == .good && palworld.reasons.contains("Uses DirectX 11, which runs well under Wine."))
+        let solo = outlook(GameDetails(type: "game", singlePlayer: true, directX: 11))
+        #expect(solo.chance == .good && solo.reasons.contains("Uses DirectX 11, which runs well under Wine."))
         #expect(outlook(GameDetails(type: "game", isFree: true, onlinePvP: true)).chance == .poor)
         #expect(outlook(GameDetails(type: "game", singlePlayer: true, onlinePvP: true)).chance == .fair)
         #expect(outlook(GameDetails(type: "game", isFree: true, singlePlayer: true)).reasons.last == "It's free, so trying it costs nothing.")

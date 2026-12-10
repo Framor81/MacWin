@@ -65,6 +65,13 @@ import Testing
         #expect((kept / "drive_c/locked/save.dat").exists && !source.exists)
     }
 
+    @Test func settingSteamAsideOnTheSameDiskIsARename() throws {
+        let source = temp.mkdir("Wrapper/prefix"), kept = temp.url / "Support/kept-windows-steam"
+        temp.write("Wrapper/prefix/drive_c/game.exe", "x")
+        try setAside(source, to: kept)  // the temporary folder and Support are on one disk
+        #expect((kept / "drive_c/game.exe").exists && !source.exists && !(temp.url / "Support/kept-windows-steam.partial").exists)
+    }
+
     @Test func freshSetupCanReinstallSteamToo() throws {
         let app = try wrapper()
         _ = try prepareFreshSetup(paths: temp.paths, keepSteam: false, files: temp.url / "Sikarugir", remove: delete, say: { _ in })

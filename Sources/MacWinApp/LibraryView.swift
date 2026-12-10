@@ -90,9 +90,9 @@ struct LibraryView: View {
 
     /// Arrow keys move through the games, a row at a time up and down; Return plays the selected one.
     private func move(_ key: KeyEquivalent, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        guard !searchFocused else { return .ignored }  // typing in the search box moves nothing and plays nothing
         let othersShown = showOthers || !query.isEmpty
         let lists = [installed, othersShown ? others : []].filter { !$0.isEmpty }
-        guard !searchFocused else { return .ignored }  // typing in the search box moves nothing and plays nothing
         guard let current = model.selected,
               let list = lists.first(where: { $0.contains { $0.id == current.id } }),
               let index = list.firstIndex(where: { $0.id == current.id }) else {
